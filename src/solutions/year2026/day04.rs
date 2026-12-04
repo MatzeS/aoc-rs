@@ -2,6 +2,7 @@ use super::day02::Color;
 use std::str::FromStr;
 
 pub fn solution(input: String) -> (i32, i32) {
+    let input = input.replace("\n", "");
     let a = input
         .as_str()
         .trim()
