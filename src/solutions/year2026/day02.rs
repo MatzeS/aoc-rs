@@ -49,7 +49,7 @@ fn max_distance(input: &str) -> i32 {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Color {
+pub enum Color {
     Red,
     Orange,
     Yellow,
@@ -59,7 +59,7 @@ enum Color {
 }
 
 impl Color {
-    fn from_char(c: char) -> Color {
+    pub fn from_char(c: char) -> Color {
         match c {
             'r' => Color::Red,
             'o' => Color::Orange,
@@ -71,8 +71,9 @@ impl Color {
         }
     }
 
-    fn next(&self) -> Color {
+    pub fn next(&self) -> Color {
         use Color::*;
+        // TODO maybe this is achievable differently based on the ordering?
         match self {
             Red => Orange,
             Orange => Yellow,
@@ -83,7 +84,7 @@ impl Color {
         }
     }
 
-    fn distance_to(mut self, color: Color) -> i32 {
+    pub fn distance_to(mut self, color: Color) -> i32 {
         self = self.next();
         let mut distance = 1;
         while self != color {
