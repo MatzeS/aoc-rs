@@ -1,4 +1,4 @@
-use super::day02::Color;
+use super::Color;
 use std::str::FromStr;
 
 pub fn solution(input: String) -> (i32, i32) {
@@ -150,14 +150,12 @@ impl BarCode {
         //
         // panic!("not found {self:?}")
 
-
         for length in 1.. {
-            
-            let mut print_input:Vec<Option<Color>> = std::iter::repeat_n(None, length).collect();
+            let mut print_input: Vec<Option<Color>> = std::iter::repeat_n(None, length).collect();
 
             for (index, tape_color) in self.colors.iter().enumerate() {
                 let inner_index = index % print_input.len();
-                
+
                 let print_color = print_input.get(inner_index).unwrap();
 
                 match (tape_color, print_color) {
@@ -165,11 +163,11 @@ impl BarCode {
                         if t != p {
                             break; // continues outer for loop, stencil must be longer
                         }
-                    },
+                    }
                     (Some(t), None) => {
                         // set candidate color
                         print_input[inner_index] = Some(*t);
-                    },
+                    }
                     (_, _) => {}
                 }
 
@@ -177,7 +175,6 @@ impl BarCode {
                     return length as i32;
                 }
             }
-
         }
 
         unreachable!()

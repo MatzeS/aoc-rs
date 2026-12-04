@@ -1,3 +1,5 @@
+use crate::solutions::year2026::Color;
+
 pub fn solution(input: String) -> (i32, i32) {
     (
         travel_distance(input.as_str().trim()),
@@ -48,30 +50,8 @@ fn max_distance(input: &str) -> i32 {
     result
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Color {
-    Red,
-    Orange,
-    Yellow,
-    Green,
-    Blue,
-    Violet,
-}
-
 impl Color {
-    pub fn from_char(c: char) -> Color {
-        match c {
-            'r' => Color::Red,
-            'o' => Color::Orange,
-            'y' => Color::Yellow,
-            'g' => Color::Green,
-            'b' => Color::Blue,
-            'v' => Color::Violet,
-            _ => panic!("invalid input char"),
-        }
-    }
-
-    pub fn next(&self) -> Color {
+    fn next(&self) -> Color {
         use Color::*;
         // TODO maybe this is achievable differently based on the ordering?
         match self {
@@ -84,7 +64,7 @@ impl Color {
         }
     }
 
-    pub fn distance_to(mut self, color: Color) -> i32 {
+    fn distance_to(mut self, color: Color) -> i32 {
         self = self.next();
         let mut distance = 1;
         while self != color {
