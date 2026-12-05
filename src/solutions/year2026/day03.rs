@@ -77,6 +77,7 @@ impl Forest {
                 if self.is_square_at(coordinate, i, rot) {
                     result += 1;
                 }
+                break;
             }
         }
         return result;
@@ -122,6 +123,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn test_example_one_square() {
+        assert_eq!(part_one("#...#\n.....\n.....\n.....\n#...#"), 1);
+        assert_eq!(part_one(".#..#\n.....\n.....\n.#..#\n....."), 1);
+        assert_eq!(part_one(".....\n.....\n.##..\n.##..\n....."), 1);
+        // assert_eq!(part_one("#.###\n.##.#\n##.##\n.#.#.\n.##.#"), 1);
+    }
+
+    #[test]
     fn count_squares() {
         assert_eq!(
             Forest::from_str("#...#\n.....\n.....\n.....\n#...#")
@@ -129,6 +138,13 @@ mod tests {
                 .count_squares(),
             1
         );
+
+        // two squares
+        let a = "#..#\n.##.\n.##.\n#..#";
+        let b = "#...#\n.....\n..#.#\n.....\n#.#.#";
+        let c = "#...#..\n.......\n..#...#\n.......\n#...#..\n.......\n..#...#";
+        let d = "#...#..\n.......\n..#...#\n.......\n#...#..\n.......\n..#...#";
+        let d = ".##..\n.##.#\n.....\n#.##.\n..##.";
 
         let b = "#.###
 .##.#
@@ -141,15 +157,9 @@ mod tests {
         let b = "";
         let c = "";
         let d = "";
-        println!("well");
-        let forest = "#.#.#
-.....
-#.#.#
-.....
-#.#.#";
-        assert_eq!(Forest::from_str(forest).unwrap().count_squares(), 5);
+        let forest = "#.#.#\n.....#.#.#\n.....\n#.#.#";
 
-        println!("well2");
+        assert_eq!(Forest::from_str(forest).unwrap().count_squares(), 5);
 
         let forest = "#####
 #####
