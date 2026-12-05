@@ -1,9 +1,9 @@
 mod parser;
 
 pub fn solution(input: String) -> (i32, i32) {
-    let input: ButtonSequence = input.as_str().parse().unwrap();
+    let input: ButtonSequence = input.as_str().trim().parse().unwrap();
 
-    (part_one(&input), 0)
+    (part_one(&input), part_two(&input))
 }
 
 fn part_one(buttons: &ButtonSequence) -> i32 {
@@ -26,7 +26,7 @@ fn part_one(buttons: &ButtonSequence) -> i32 {
     result as i32
 }
 
-fn part_two(buttons: Vec<Button>) -> i32 {
+fn part_two(buttons: &ButtonSequence) -> i32 {
     // depth first search over the button prefix graph
 
     let mut reachables = Vec::new();
@@ -40,17 +40,6 @@ fn part_two(buttons: Vec<Button>) -> i32 {
     while let Some(element) = search_queue.pop() {
         let current_sequence = element;
         let (value, safety) = sequence_value(current_sequence.as_slice());
-        // println!(
-        //     "{} {} {}",
-        //     value,
-        //     safety,
-        //     current_sequence
-        //         .iter()
-        //         .map(|x| x.to_string())
-        //         .collect::<Vec<_>>()
-        //         .join(" ")
-        // );
-
         let new = !reachables.iter().contains(&value);
         if new {
             println!("{value}");
@@ -72,62 +61,6 @@ fn part_two(buttons: Vec<Button>) -> i32 {
         }
     }
 
-    //
-    // let mut current_sequence: Vec<Button> = Vec::new();
-    // current_sequence.push(buttons.first().unwrap().to_owned());
-    //
-    // loop {
-    //     let (value, safety) = sequence_value(current_sequence.as_slice());
-    //     println!(
-    //         "{} {} {}",
-    //         value,
-    //         safety,
-    //         current_sequence
-    //             .iter()
-    //             .map(|x| x.to_string())
-    //             .collect::<Vec<_>>()
-    //             .join(" ")
-    //     );
-    //
-    //     let new = !reachables.iter().contains(&value);
-    //     if new {
-    //         reachables.push(value);
-    //     }
-    //
-    //     if let Some(head) = current_sequence.pop() {
-    //         let index = buttons.iter().position(|&r| r == head).unwrap();
-    //         let next = buttons.get(index + 1);
-    //         if let Some(next) = next {
-    //             // this effectively rotates the current front position
-    //             current_sequence.push(*next);
-    //         } else {
-    //             // if the current front position has rotated through all elements
-    //             // then we need to iterate
-    //             continue;
-    //         }
-    //     } else {
-    //         panic!("nothign poped");
-    //     }
-    //
-    //     // next is reached by appending an element
-    //     current_sequence.push(buttons.first().unwrap().to_owned());
-    //
-    //     // if the button triggered the safety, there is no point in repressing it,
-    //     // so we continue
-    //     // or if we repeatedly pressed the same and didnt change the state
-    //     let len = current_sequence.len();
-    //     let last_same = len >= 2 && current_sequence.get(len - 1) == current_sequence.get(len - 2);
-    //     let rep_no_new = !new && last_same;
-    //     let cont = safety || rep_no_new;
-    //     dbg!(&last_same);
-    //     dbg!(&rep_no_new);
-    //     // if that position is valid continue
-    //     if cont {
-    //         // if that position is invalid, then pop it and decend by rotation the current element
-    //         current_sequence.pop();
-    //     }
-    // }
-    //
     use itertools::Itertools;
     reachables.iter().unique().sum::<u64>() as i32
 }
@@ -279,13 +212,12 @@ impl Display for Button {
 #[cfg(test)]
 mod tests {
     use super::*;
+    const EXAMPLE: &str = "[9] [*9] [/2] [1->9] [oct] [bksp]";
 
     #[test]
-    fn test() {
-        assert_eq!(
-            solution("[9] [*9] [/2] [1->9] [oct] [bksp]".to_string()).0,
-            4268
-        );
+    fn test_part_one() {
+        let input: ButtonSequence = EXAMPLE.parse().unwrap();
+        assert_eq!(part_one(&input), 4268);
     }
 
     #[test]
