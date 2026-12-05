@@ -12,17 +12,6 @@ impl FromStr for ButtonSequence {
     }
 }
 
-impl std::ops::Deref for ButtonSequence {
-    type Target = [Button];
-    fn deref(&self) -> &[Button] {
-        self.0.as_slice()
-    }
-}
-
-fn number<'a>() -> impl Parser<'a, &'a str, Number> {
-    text::int(10).to_slice().from_str().unwrapped()
-}
-
 fn microwave_input<'a>() -> impl Parser<'a, &'a str, ButtonSequence> {
     choice((
         just('/').then(number()).map(|(_, d)| Button::Divide(d)),
@@ -39,6 +28,31 @@ fn microwave_input<'a>() -> impl Parser<'a, &'a str, ButtonSequence> {
     .separated_by(just(' '))
     .collect::<Vec<_>>()
     .map(|e| ButtonSequence(e))
+}
+
+fn number<'a>() -> impl Parser<'a, &'a str, Number> {
+    text::int(10).to_slice().from_str().unwrapped()
+}
+
+impl std::fmt::Display for ButtonSequence {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        use itertools::Itertools;
+        write!(f, "{}", self.0.iter().format(" "))
+    }
+}
+
+impl std::fmt::Display for Button {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        use Button::*;
+        match self {
+            Append(d) => write!(f, "[{}]", d),
+            Multiply(d) => write!(f, "[*{}]", d),
+            Divide(d) => write!(f, "[/{}]", d),
+            Replace { from, to } => write!(f, "[{}->{}]", from, to),
+            Octal => write!(f, "[oct]"),
+            Backspace => write!(f, "[bksp]"),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -62,5 +76,11 @@ mod tests {
         assert_eq!(result[3], Button::Replace { from: 6, to: 7 });
         assert_eq!(result[4], Button::Octal);
         assert_eq!(result[5], Button::Backspace);
+    }
+
+    #[test]
+    fn test_parse_to_string_consistency() {
+        let result: ButtonSequence = KITCHEN_SINK_INPUT.parse().unwrap();
+        assert_eq!(result.to_string(), KITCHEN_SINK_INPUT);
     }
 }

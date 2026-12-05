@@ -177,36 +177,25 @@ impl Microwave {
     }
 }
 
-pub type Number = u8;
-
-// TODO move up
-use std::fmt;
-use std::fmt::Display;
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ButtonSequence(Vec<Button>);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Button {
-    Append(Number),                       // [A]
-    Multiply(Number),                     // [*A]
-    Divide(Number),                       // [/A]
-    Replace { from: Number, to: Number }, // [A->B]
-    Octal,                                // oct
-    Backspace,                            //bksp
+    Append(Number),
+    Multiply(Number),
+    Divide(Number),
+    Replace { from: Number, to: Number },
+    Octal,
+    Backspace,
 }
 
-impl Display for Button {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        use Button::*;
-        match self {
-            Append(d) => write!(f, "[{}]", d),
-            Multiply(d) => write!(f, "[*{}]", d),
-            Divide(d) => write!(f, "[/{}]", d),
-            Replace { from, to } => write!(f, "[{}->{}]", from, to),
-            Octal => write!(f, "oct"),
-            Backspace => write!(f, "[bksp]"),
-        }
+pub type Number = u8;
+
+impl std::ops::Deref for ButtonSequence {
+    type Target = [Button];
+    fn deref(&self) -> &[Button] {
+        self.0.as_slice()
     }
 }
 
