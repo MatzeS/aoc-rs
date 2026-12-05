@@ -1,7 +1,7 @@
 use chumsky::prelude::*;
 use std::str::FromStr;
 
-use crate::solutions::year2026::day05::{Button, ButtonSequence};
+use crate::solutions::year2026::day05::{Button, ButtonSequence, Digit};
 
 impl FromStr for ButtonSequence {
     type Err = ();
@@ -19,19 +19,8 @@ impl std::ops::Deref for ButtonSequence {
     }
 }
 
-fn digit<'a>() -> impl Parser<'a, &'a str, u8> {
-    choice((
-        just('0').to(0),
-        just('1').to(1),
-        just('2').to(2),
-        just('3').to(3),
-        just('4').to(4),
-        just('5').to(5),
-        just('6').to(6),
-        just('7').to(7),
-        just('8').to(8),
-        just('9').to(9),
-    ))
+fn digit<'a>() -> impl Parser<'a, &'a str, Digit> {
+    text::int(10).to_slice().from_str().unwrapped()
 }
 
 fn microwave_input<'a>() -> impl Parser<'a, &'a str, ButtonSequence> {
@@ -56,7 +45,7 @@ fn microwave_input<'a>() -> impl Parser<'a, &'a str, ButtonSequence> {
 mod tests {
     use super::*;
 
-    const KITCHEN_SINK_INPUT: &'static str = "[4] [*3] [/2] [6->7] [oct] [bksp]";
+    const KITCHEN_SINK_INPUT: &'static str = "[44] [*3] [/2] [6->7] [oct] [bksp]";
 
     #[test]
     fn test_parse_empty_input() {
@@ -67,12 +56,11 @@ mod tests {
     fn test_parse_kitchen_sink() {
         let result: ButtonSequence = KITCHEN_SINK_INPUT.parse().unwrap();
         assert_eq!(result.len(), 6);
-        assert_eq!(result[0], Button::Append(4));
+        assert_eq!(result[0], Button::Append(44));
         assert_eq!(result[1], Button::Multiply(3));
         assert_eq!(result[2], Button::Divide(2));
         assert_eq!(result[3], Button::Replace { from: 6, to: 7 });
         assert_eq!(result[4], Button::Octal);
         assert_eq!(result[5], Button::Backspace);
-        // TODO multidigit test
     }
 }
