@@ -1,7 +1,7 @@
 use chumsky::prelude::*;
 use std::str::FromStr;
 
-use crate::solutions::year2026::day05::{Button, ButtonSequence, Digit};
+use crate::solutions::year2026::day05::{Button, ButtonSequence};
 
 impl FromStr for ButtonSequence {
     type Err = ();
@@ -19,7 +19,7 @@ impl std::ops::Deref for ButtonSequence {
     }
 }
 
-fn digit<'a>() -> impl Parser<'a, &'a str, Digit> {
+fn digit<'a>() -> impl Parser<'a, &'a str, u8> {
     choice((
         just('0').to(0),
         just('1').to(1),
@@ -32,7 +32,6 @@ fn digit<'a>() -> impl Parser<'a, &'a str, Digit> {
         just('8').to(8),
         just('9').to(9),
     ))
-    .map(|e| Digit(e))
 }
 
 fn microwave_input<'a>() -> impl Parser<'a, &'a str, ButtonSequence> {
@@ -68,16 +67,10 @@ mod tests {
     fn test_parse_kitchen_sink() {
         let result: ButtonSequence = KITCHEN_SINK_INPUT.parse().unwrap();
         assert_eq!(result.len(), 6);
-        assert_eq!(result[0], Button::Append(Digit(4)));
-        assert_eq!(result[1], Button::Multiply(Digit(3)));
-        assert_eq!(result[2], Button::Divide(Digit(2)));
-        assert_eq!(
-            result[3],
-            Button::Replace {
-                from: Digit(6),
-                to: Digit(7)
-            }
-        );
+        assert_eq!(result[0], Button::Append(4));
+        assert_eq!(result[1], Button::Multiply(3));
+        assert_eq!(result[2], Button::Divide(2));
+        assert_eq!(result[3], Button::Replace { from: 6, to: 7 });
         assert_eq!(result[4], Button::Octal);
         assert_eq!(result[5], Button::Backspace);
         // TODO multidigit test

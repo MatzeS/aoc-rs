@@ -170,16 +170,12 @@ struct Microwave {
 
 impl Microwave {
     fn new() -> Self {
-        Self {
-            display: vec![Digit(0)],
-        }
+        // TODO can this be empty?
+        Self { display: vec![(0)] }
     }
 
     fn to_num(&self) -> u64 {
-        self.display
-            .iter()
-            .map(|d| d.0)
-            .fold(0, |acc, e| acc * 10 + (e as u64))
+        self.display.iter().fold(0, |acc, e| acc * 10 + (*e as u64))
     }
 
     fn set_from(&mut self, s: &str) {
@@ -199,24 +195,23 @@ impl Microwave {
                 '9' => 9,
                 _ => panic!("invalid digit"),
             })
-            .map(|e| Digit(e))
             .collect();
     }
 
     fn press(&mut self, button: Button) {
         use Button::*;
         match button {
-            Append(Digit(d)) => {
-                if self.display.len() == 1 && *self.display.first().unwrap() == Digit(0) {
+            Append(d) => {
+                if self.display.len() == 1 && *self.display.first().unwrap() == (0) {
                     self.display.pop();
                 }
-                self.display.push(Digit(d));
+                self.display.push(d);
             }
-            Multiply(Digit(d)) => {
+            Multiply(d) => {
                 let new = self.to_num() * d as u64;
                 self.set_from(format!("{new}").as_str());
             }
-            Divide(Digit(d)) => {
+            Divide(d) => {
                 let new = self.to_num() / d as u64;
                 self.set_from(format!("{new}").as_str());
             }
@@ -248,18 +243,11 @@ impl Microwave {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Digit(u8);
+pub type Digit = u8;
 
 // TODO move up
 use std::fmt;
 use std::fmt::Display;
-
-impl Display for Digit {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{}", self.0)
-    }
-}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ButtonSequence(Vec<Button>);
@@ -303,20 +291,20 @@ mod tests {
     #[test]
     fn microwave_to_num() {
         let mut m = Microwave::new();
-        m.display.push(Digit(3));
-        m.display.push(Digit(1));
+        m.display.push(3);
+        m.display.push(1);
         assert_eq!(m.to_num(), 31);
     }
 
     #[test]
     fn microwave_safety() {
         let mut m = Microwave::new();
-        m.press_safe(Button::Append(Digit(8)));
-        m.press_safe(Button::Append(Digit(1)));
-        m.press_safe(Button::Append(Digit(1)));
-        m.press_safe(Button::Append(Digit(1)));
-        m.press_safe(Button::Append(Digit(1)));
-        m.press_safe(Button::Multiply(Digit(2)));
+        m.press_safe(Button::Append(8));
+        m.press_safe(Button::Append(1));
+        m.press_safe(Button::Append(1));
+        m.press_safe(Button::Append(1));
+        m.press_safe(Button::Append(1));
+        m.press_safe(Button::Multiply(2));
         assert_eq!(m.to_num(), 8111);
     }
 }
