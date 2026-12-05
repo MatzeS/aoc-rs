@@ -1,6 +1,23 @@
-use super::*;
-
 use chumsky::prelude::*;
+use std::str::FromStr;
+
+use crate::solutions::year2026::day05::{Button, ButtonSequence, Digit};
+
+impl FromStr for ButtonSequence {
+    type Err = ();
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        // TODO unwrap
+        Ok(microwave_input().parse(s).into_result().unwrap())
+    }
+}
+
+impl std::ops::Deref for ButtonSequence {
+    type Target = [Button];
+    fn deref(&self) -> &[Button] {
+        self.0.as_slice()
+    }
+}
 
 fn digit<'a>() -> impl Parser<'a, &'a str, Digit> {
     choice((
@@ -18,8 +35,7 @@ fn digit<'a>() -> impl Parser<'a, &'a str, Digit> {
     .map(|e| Digit(e))
 }
 
-// TODO no pub
-pub fn microwave_input_panel<'a>() -> impl Parser<'a, &'a str, Vec<Button>> {
+fn microwave_input<'a>() -> impl Parser<'a, &'a str, ButtonSequence> {
     choice((
         just('/').then(digit()).map(|(_, d)| Button::Divide(d)),
         just('*').then(digit()).map(|(_, d)| Button::Multiply(d)),
@@ -34,38 +50,36 @@ pub fn microwave_input_panel<'a>() -> impl Parser<'a, &'a str, Vec<Button>> {
     .delimited_by(just('['), just(']'))
     .separated_by(just(' '))
     .collect::<Vec<_>>()
+    .map(|e| ButtonSequence(e))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    const KITCHEN_SINK_INPUT: &'static str = "[4] [*3] [/2] [6->7] [oct] [bksp]";
+
     #[test]
-    fn test() {
-        assert!(
-            microwave_input_panel()
-                .parse("")
-                .into_result()
-                .unwrap()
-                .is_empty()
-        );
+    fn test_parse_empty_input() {
+        assert!("".parse::<ButtonSequence>().unwrap().is_empty());
+    }
 
+    #[test]
+    fn test_parse_kitchen_sink() {
+        let result: ButtonSequence = KITCHEN_SINK_INPUT.parse().unwrap();
+        assert_eq!(result.len(), 6);
+        assert_eq!(result[0], Button::Append(Digit(4)));
+        assert_eq!(result[1], Button::Multiply(Digit(3)));
+        assert_eq!(result[2], Button::Divide(Digit(2)));
         assert_eq!(
-            microwave_input_panel().parse("[1]").into_result().unwrap(),
-            vec![Button::Append(Digit(1))]
+            result[3],
+            Button::Replace {
+                from: Digit(6),
+                to: Digit(7)
+            }
         );
-
-        assert_eq!(
-            microwave_input_panel()
-                .parse("[1] [1]")
-                .into_result()
-                .unwrap(),
-            vec![Button::Append(Digit(1)), Button::Append(Digit(1)),]
-        );
-
-        assert_eq!(
-            microwave_input_panel().parse("[*3]").into_result().unwrap(),
-            vec![Button::Multiply(Digit(3))]
-        );
+        assert_eq!(result[4], Button::Octal);
+        assert_eq!(result[5], Button::Backspace);
+        // TODO multidigit test
     }
 }

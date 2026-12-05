@@ -1,20 +1,16 @@
 mod parser;
 
 pub fn solution(input: String) -> (i32, i32) {
-    use chumsky::prelude::*;
-    let input = parser::microwave_input_panel()
-        .parse(input.as_str().trim())
-        .into_result()
-        .unwrap();
+    let input: ButtonSequence = input.as_str().parse().unwrap();
 
-    (part_one(input), 0)
+    (part_one(&input), 0)
 }
 
-fn part_one(buttons: Vec<Button>) -> i32 {
+fn part_one(buttons: &ButtonSequence) -> i32 {
     let mut output = Vec::new();
-    output.append(&mut sequences_of_length_exactly(1, buttons.as_slice()));
-    output.append(&mut sequences_of_length_exactly(2, buttons.as_slice()));
-    output.append(&mut sequences_of_length_exactly(3, buttons.as_slice()));
+    output.append(&mut sequences_of_length_exactly(1, buttons));
+    output.append(&mut sequences_of_length_exactly(2, buttons));
+    output.append(&mut sequences_of_length_exactly(3, buttons));
 
     let sequences = output;
 
@@ -253,19 +249,23 @@ impl Microwave {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Digit(u8);
+pub struct Digit(u8);
 
 // TODO move up
 use std::fmt;
 use std::fmt::Display;
+
 impl Display for Digit {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "{}", self.0)
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ButtonSequence(Vec<Button>);
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Button {
+pub enum Button {
     Append(Digit),                      // [A]
     Multiply(Digit),                    // [*A]
     Divide(Digit),                      // [/A]
