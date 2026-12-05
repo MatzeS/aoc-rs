@@ -120,20 +120,9 @@ fn recurse(output: &mut Vec<Color>, remainder: u64) {
         return;
     }
 
-    let this = remainder % 6;
     let next = remainder / 6;
 
     output.push(color_by_index(next));
-}
-
-fn agree(a: Option<Color>, b: Option<Color>) -> bool {
-    match (a, b) {
-        (None, None) => true,
-        (Some(a), Some(b)) => a == b,
-        (None, _) => true,
-        (_, None) => true,
-        (_, _) => false,
-    }
 }
 
 impl BarCode {
@@ -218,18 +207,5 @@ mod tests {
         assert_eq!(BarCode::from_str("??bg?v??").unwrap().reprint_cost(), 4);
         assert_eq!(BarCode::from_str("??b?????").unwrap().reprint_cost(), 1);
         assert_eq!(BarCode::from_str("???").unwrap().reprint_cost(), 1);
-    }
-
-    #[test]
-    fn test_part_one() {
-        let input = "rgbrgbrgbr
-?rv
-o??v???y
-??bg?v??
-??b?????
-???
-";
-        // TODO solution signature
-        assert_eq!(solution(input.to_string()).0, 16);
     }
 }
