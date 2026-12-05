@@ -1,7 +1,7 @@
 use chumsky::prelude::*;
 use std::str::FromStr;
 
-use crate::solutions::year2026::day05::{Button, ButtonSequence, Digit};
+use crate::solutions::year2026::day05::{Button, ButtonSequence, Number};
 
 impl FromStr for ButtonSequence {
     type Err = ();
@@ -19,19 +19,19 @@ impl std::ops::Deref for ButtonSequence {
     }
 }
 
-fn digit<'a>() -> impl Parser<'a, &'a str, Digit> {
+fn number<'a>() -> impl Parser<'a, &'a str, Number> {
     text::int(10).to_slice().from_str().unwrapped()
 }
 
 fn microwave_input<'a>() -> impl Parser<'a, &'a str, ButtonSequence> {
     choice((
-        just('/').then(digit()).map(|(_, d)| Button::Divide(d)),
-        just('*').then(digit()).map(|(_, d)| Button::Multiply(d)),
-        digit()
+        just('/').then(number()).map(|(_, d)| Button::Divide(d)),
+        just('*').then(number()).map(|(_, d)| Button::Multiply(d)),
+        number()
             .then(just("->"))
-            .then(digit())
+            .then(number())
             .map(|((a, _), b)| Button::Replace { from: a, to: b }),
-        digit().map(|d| Button::Append(d)),
+        number().map(|d| Button::Append(d)),
         just("bksp").to(Button::Backspace),
         just("oct").to(Button::Octal),
     ))

@@ -98,7 +98,7 @@ fn sequences_of_length_exactly(length: u8, buttons: &[Button]) -> Vec<Vec<Button
 
 #[derive(Clone, Debug)]
 struct Microwave {
-    display: Vec<Digit>,
+    display: Vec<Number>,
 }
 
 impl Microwave {
@@ -116,6 +116,7 @@ impl Microwave {
         self.display = s
             .chars()
             .map(|c| match c {
+                //TODO add tests
                 '0' => 0,
                 '1' => 1,
                 '2' => 2,
@@ -176,7 +177,7 @@ impl Microwave {
     }
 }
 
-pub type Digit = u8;
+pub type Number = u8;
 
 // TODO move up
 use std::fmt;
@@ -187,12 +188,12 @@ pub struct ButtonSequence(Vec<Button>);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Button {
-    Append(Digit),                      // [A]
-    Multiply(Digit),                    // [*A]
-    Divide(Digit),                      // [/A]
-    Replace { from: Digit, to: Digit }, // [A->B]
-    Octal,                              // oct
-    Backspace,                          //bksp
+    Append(Number),                       // [A]
+    Multiply(Number),                     // [*A]
+    Divide(Number),                       // [/A]
+    Replace { from: Number, to: Number }, // [A->B]
+    Octal,                                // oct
+    Backspace,                            //bksp
 }
 
 impl Display for Button {
