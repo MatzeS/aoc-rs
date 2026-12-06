@@ -1,5 +1,7 @@
 use std::str::FromStr;
 
+use ndarray::Array2;
+
 pub fn solution(input: String) -> (i32, i32) {
     // TODO
     (part_one(input.as_str()), part_two(input.as_str()))
@@ -44,7 +46,7 @@ impl Coordinate {
 }
 
 struct Forest {
-    trees: Vec<Coordinate>,
+    forest: Array2<bool>,
 }
 
 impl Forest {
@@ -75,7 +77,6 @@ impl Forest {
         let size = self.size();
         for x in 0..size.x {
             for y in 0..size.y {
-                println!("{x}, {y}");
                 squares += self.count_rotated_squares_at(Coordinate { x, y });
             }
         }
@@ -96,22 +97,24 @@ impl Forest {
     }
 
     pub fn is_tree_at(&self, coordinate: Coordinate) -> bool {
-        // TODO contains?
-        self.trees.iter().find(|c| **c == coordinate).is_some()
+        if coordinate.x >= self.size().x || coordinate.y >= self.size().y {
+            return false;
+        }
+        self.forest[(coordinate.x as usize, coordinate.y as usize)]
     }
 
     pub fn size(&self) -> Coordinate {
+        let s = self.forest.shape();
         // TODO no trees
         // is partial ord correct for this
 
         Coordinate {
-            x: self.trees.iter().map(|t| t.x).max().unwrap(),
-            y: self.trees.iter().map(|t| t.y).max().unwrap(),
+            x: s[0] as i32,
+            y: s[1] as i32,
         }
     }
 
     pub fn is_square_at(&self, coordinate: Coordinate, size: i32, rotation: i32) -> bool {
-        // println!("{coordinate:?} {size}");
         self.is_tree_at(coordinate.plus_x(rotation))
             && self.is_tree_at(coordinate.plus_x(size).plus_y(rotation))
             && self.is_tree_at(coordinate.plus_x(size - rotation).plus_y(size))
@@ -140,14 +143,28 @@ impl FromStr for Forest {
                     })
             })
             .flatten()
-            .collect();
-        Ok(Forest { trees })
+            .collect::<Vec<_>>();
+
+        let s = trees.iter().map(|c| c.max_value()).max().unwrap() + 1;
+        let mut forest = Array2::from_elem((s as usize, s as usize), false);
+        for t in trees {
+            forest[(t.x as usize, t.y as usize)] = true;
+        }
+        Ok(Forest { forest })
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_tree_at() {
+        let forest: Forest = "#...#\n.....\n.....\n.....\n#...#".parse().unwrap();
+        assert!(forest.is_tree_at(Coordinate { y: 0, x: 0 }));
+        assert!(!forest.is_tree_at(Coordinate { y: 1, x: 0 }));
+        assert!(forest.is_tree_at(Coordinate { y: 4, x: 0 }));
+    }
 
     #[test]
     fn test_example_one_square() {
