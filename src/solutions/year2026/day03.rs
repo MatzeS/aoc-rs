@@ -2,12 +2,17 @@ use std::str::FromStr;
 
 pub fn solution(input: String) -> (i32, i32) {
     // TODO
-    (part_one(input.as_str()), 0)
+    (part_one(input.as_str()), part_two(input.as_str()))
 }
 
 fn part_one(input: &str) -> i32 {
     let f = Forest::from_str(input).expect("TODO");
     f.count_squares()
+}
+
+fn part_two(input: &str) -> i32 {
+    let f = Forest::from_str(input).expect("TODO");
+    f.count_rotated_squares()
 }
 
 // TODO rename coordinates?
@@ -54,6 +59,42 @@ impl Forest {
         squares
     }
 
+    pub fn count_squares_at(&self, coordinate: Coordinate) -> i32 {
+        // TODO what happens if size max is zero?
+        let mut result = 0;
+        for i in 1..=self.size().max_value() {
+            if self.is_square_at(coordinate, i, 0) {
+                result += 1;
+            }
+        }
+        return result;
+    }
+
+    pub fn count_rotated_squares(&self) -> i32 {
+        let mut squares = 0;
+        let size = self.size();
+        for x in 0..size.x {
+            for y in 0..size.y {
+                println!("{x}, {y}");
+                squares += self.count_rotated_squares_at(Coordinate { x, y });
+            }
+        }
+        squares
+    }
+
+    pub fn count_rotated_squares_at(&self, coordinate: Coordinate) -> i32 {
+        // TODO what happens if size max is zero?
+        let mut result = 0;
+        for i in 1..=self.size().max_value() {
+            for rot in 0..i {
+                if self.is_square_at(coordinate, i, rot) {
+                    result += 1;
+                }
+            }
+        }
+        return result;
+    }
+
     pub fn is_tree_at(&self, coordinate: Coordinate) -> bool {
         // TODO contains?
         self.trees.iter().find(|c| **c == coordinate).is_some()
@@ -67,19 +108,6 @@ impl Forest {
             x: self.trees.iter().map(|t| t.x).max().unwrap(),
             y: self.trees.iter().map(|t| t.y).max().unwrap(),
         }
-    }
-
-    pub fn count_squares_at(&self, coordinate: Coordinate) -> i32 {
-        // TODO what happens if size max is zero?
-        let mut result = 0;
-        for i in 1..=self.size().max_value() {
-            // for rot in 1..self.size().max_value() {
-            if self.is_square_at(coordinate, i, 0) {
-                result += 1;
-            }
-            // }
-        }
-        return result;
     }
 
     pub fn is_square_at(&self, coordinate: Coordinate, size: i32, rotation: i32) -> bool {
@@ -144,5 +172,29 @@ mod tests {
     fn test_example_many_squares() {
         assert_eq!(part_one("#.#.#\n.....\n#.#.#\n.....\n#.#.#"), 5);
         assert_eq!(part_one("#####\n#####\n#####\n#####\n#####"), 30);
+    }
+
+    #[test]
+    fn test_examples_part_two() {
+        assert_eq!(part_two("#...#\n.....\n.....\n.....\n#...#"), 1);
+        assert_eq!(part_two(".#...\n....#\n.....\n#....\n...#."), 1);
+        assert_eq!(part_two("..#..\n.....\n#...#\n.....\n..#.."), 1);
+        assert_eq!(
+            part_two("....#..\n.......\n#......\n.......\n......#\n.......\n..#...."),
+            1
+        );
+        assert_eq!(
+            part_two("#..#..#\n.......\n.......\n#..#..#\n.......\n.......\n#..#..#"),
+            6
+        );
+        assert_eq!(
+            part_two("..#....\n....#..\n.#....#\n...#...\n#....#.\n..#....\n....#.."),
+            6
+        );
+        assert_eq!(part_two("#.###\n.##.#\n##.##\n.#.#.\n.##.#"), 5);
+        assert_eq!(
+            part_two("#######\n#######\n#######\n#######\n#######\n#######\n#######"),
+            196
+        );
     }
 }
