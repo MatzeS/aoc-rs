@@ -1,17 +1,23 @@
-use super::Color;
 use std::str::FromStr;
 
-pub fn solution(input: String) -> (i32, i32) {
-    let input = input.replace("\n", "");
-    let a = input
-        .as_str()
-        .trim()
-        .split("\n")
-        .map(|e| BarCode::from_str(e).unwrap().reprint_cost())
-        .sum();
+use super::Color;
 
-    // TODO where is part2?
-    (a, 0)
+pub fn solution(input: String) -> (i32, i32) {
+    (
+        input
+            .as_str()
+            .trim()
+            .split("\n")
+            .map(|line| line.chars().collect::<BarCode>().reprint_cost())
+            .sum(),
+        input
+            .as_str()
+            .trim()
+            .chars()
+            .filter(|e| *e != '\n')
+            .collect::<BarCode>()
+            .reprint_cost(),
+    )
 }
 
 #[derive(Debug, Clone)]
@@ -19,127 +25,30 @@ struct BarCode {
     colors: Vec<Option<Color>>,
 }
 
-impl FromStr for BarCode {
-    type Err = ();
-    fn from_str(input: &str) -> Result<Self, ()> {
-        Ok(BarCode {
-            colors: input
-                .chars()
+impl FromIterator<char> for BarCode {
+    fn from_iter<I: IntoIterator<Item = char>>(iter: I) -> Self {
+        BarCode {
+            colors: iter
+                .into_iter()
                 .map(|c| match c {
                     '?' => None,
                     _ => Some(Color::from_char(c)),
                 })
                 .collect(),
-        })
-    }
-}
-
-const fn color_by_index(index: u64) -> Color {
-    // TODO fix -1
-    match index {
-        // TOOD fix offset carbage
-        0 => Color::Red,
-        1 => Color::Orange,
-        2 => Color::Yellow,
-        3 => Color::Green,
-        4 => Color::Blue,
-        5 => Color::Violet,
-        _ => panic!("x"),
-    }
-}
-
-// in base 2
-// 000
-// 001 - 1 0 empty
-// 010 - 1 1 a
-// 011 - 1 2 b
-// 100 3 aa
-// 101 4 ab
-// 110 5 ba
-// 111 6 bb
-// 1000 aaa
-//
-//
-//
-
-fn num_to_sequence(mut number: u64) -> Vec<Color> {
-    println!("input {number}");
-    let mut result = Vec::with_capacity(6);
-
-    loop {
-        let next = number % 6;
-        println!("number {number}, next: {next}");
-        number = (number - next) / 6;
-        // TODO remove useless minus
-        result.push(color_by_index(next));
-
-        if number == 0 {
-            break;
         }
     }
-
-    result.pop();
-    println!("{result:?}");
-    result
 }
 
-fn sequences_of_length_exactly(length: u8) -> Vec<Vec<Color>> {
-    if length == 0 {
-        return vec![Vec::new()];
+impl FromStr for BarCode {
+    type Err = ();
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Ok(s.chars().collect())
     }
-
-    let base = sequences_of_length_exactly(length - 1);
-
-    let mut output = Vec::new();
-
-    for color in 0..6 {
-        let color = color_by_index(color);
-        for sequence in base.iter() {
-            let mut new = sequence.clone();
-            new.push(color);
-            output.push(new);
-        }
-    }
-
-    output
-}
-
-fn compute_lexicon() -> Vec<Vec<Color>> {
-    let mut output = Vec::new();
-    output.append(&mut sequences_of_length_exactly(1));
-    output.append(&mut sequences_of_length_exactly(2));
-    output.append(&mut sequences_of_length_exactly(3));
-    output.append(&mut sequences_of_length_exactly(4));
-    output.append(&mut sequences_of_length_exactly(5));
-    output.append(&mut sequences_of_length_exactly(6));
-
-    output
-}
-
-fn recurse(output: &mut Vec<Color>, remainder: u64) {
-    if remainder == 0 {
-        return;
-    }
-
-    let next = remainder / 6;
-
-    output.push(color_by_index(next));
 }
 
 impl BarCode {
     fn reprint_cost(&self) -> i32 {
-        // generate very ordered sequence from of length n in 1..6
-        // until you find one that matches
-
-        // for e in compute_lexicon() {
-        //     if self.matches(e.as_slice()) {
-        //         println!("{e:?}");
-        //         return e.len() as i32;
-        //     }
-        // }
-        //
-        // panic!("not found {self:?}")
-
         for length in 1.. {
             let mut print_input: Vec<Option<Color>> = std::iter::repeat_n(None, length).collect();
 
@@ -169,36 +78,11 @@ impl BarCode {
 
         unreachable!()
     }
-
-    fn matches(&self, sequence: &[Color]) -> bool {
-        let mut index = 0;
-        for e in self.colors.iter() {
-            match e {
-                None => {}
-                Some(c) => {
-                    if *c != sequence[index] {
-                        return false;
-                    } else {
-                    }
-                }
-            }
-            index += 1;
-            if index == sequence.len() {
-                index = 0;
-            }
-        }
-        true
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn test_lexicon() {
-        // panic!("{:?}", sequences_of_length_exactly(2));
-    }
 
     #[test]
     fn test_reprint() {
