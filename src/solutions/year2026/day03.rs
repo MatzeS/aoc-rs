@@ -7,10 +7,10 @@ pub fn solution(input: String) -> (i32, i32) {
 
 fn part_one(input: &str) -> i32 {
     let f = Forest::from_str(input).expect("TODO");
-    println!("{:?}", f.size());
     f.count_squares()
 }
 
+// TODO rename coordinates?
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 struct Coordinate {
     y: i32,
@@ -73,12 +73,11 @@ impl Forest {
         // TODO what happens if size max is zero?
         let mut result = 0;
         for i in 1..=self.size().max_value() {
-            for rot in 1..self.size().max_value() {
-                if self.is_square_at(coordinate, i, rot) {
-                    result += 1;
-                }
-                break;
+            // for rot in 1..self.size().max_value() {
+            if self.is_square_at(coordinate, i, 0) {
+                result += 1;
             }
+            // }
         }
         return result;
     }
@@ -127,69 +126,23 @@ mod tests {
         assert_eq!(part_one("#...#\n.....\n.....\n.....\n#...#"), 1);
         assert_eq!(part_one(".#..#\n.....\n.....\n.#..#\n....."), 1);
         assert_eq!(part_one(".....\n.....\n.##..\n.##..\n....."), 1);
-        // assert_eq!(part_one("#.###\n.##.#\n##.##\n.#.#.\n.##.#"), 1);
+        assert_eq!(part_one("#.###\n.##.#\n##.##\n.#.#.\n.##.#"), 1);
     }
 
     #[test]
-    fn count_squares() {
+    fn test_example_two_squares() {
+        assert_eq!(part_one("#..#\n.##.\n.##.\n#..#"), 2);
+        assert_eq!(part_one("#...#\n.....\n..#.#\n.....\n#.#.#"), 2);
         assert_eq!(
-            Forest::from_str("#...#\n.....\n.....\n.....\n#...#")
-                .unwrap()
-                .count_squares(),
-            1
+            part_one("#...#..\n.......\n..#...#\n.......\n#...#..\n.......\n..#...#"),
+            2
         );
+        assert_eq!(part_one(".##..\n.##.#\n.....\n#.##.\n..##."), 2);
+    }
 
-        // two squares
-        let a = "#..#\n.##.\n.##.\n#..#";
-        let b = "#...#\n.....\n..#.#\n.....\n#.#.#";
-        let c = "#...#..\n.......\n..#...#\n.......\n#...#..\n.......\n..#...#";
-        let d = "#...#..\n.......\n..#...#\n.......\n#...#..\n.......\n..#...#";
-        let d = ".##..\n.##.#\n.....\n#.##.\n..##.";
-
-        let b = "#.###
-.##.#
-##.##
-.#.#.
-.##.#";
-
-        assert_eq!(Forest::from_str(b).unwrap().count_squares(), 1);
-
-        let b = "";
-        let c = "";
-        let d = "";
-        let forest = "#.#.#\n.....#.#.#\n.....\n#.#.#";
-
-        assert_eq!(Forest::from_str(forest).unwrap().count_squares(), 5);
-
-        let forest = "#####
-#####
-#####
-#####
-#####";
-        assert_eq!(Forest::from_str(forest).unwrap().count_squares(), 30);
-
-        let forest = "#..#
-.##.
-.##.
-#..#";
-        assert_eq!(Forest::from_str(forest).unwrap().count_squares(), 2);
-
-        let forest = "#...#
-.....
-..#.#
-.....
-#.#.#
-";
-        assert_eq!(Forest::from_str(forest).unwrap().count_squares(), 2);
-
-        let forest = "#...#..
-.......
-..#...#
-.......
-#...#..
-.......
-..#...#
-";
-        assert_eq!(Forest::from_str(forest).unwrap().count_squares(), 2);
+    #[test]
+    fn test_example_many_squares() {
+        assert_eq!(part_one("#.#.#\n.....\n#.#.#\n.....\n#.#.#"), 5);
+        assert_eq!(part_one("#####\n#####\n#####\n#####\n#####"), 30);
     }
 }
