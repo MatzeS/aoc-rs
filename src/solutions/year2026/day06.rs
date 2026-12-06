@@ -219,14 +219,15 @@ impl UntangledLightGrid {
     }
 }
 
-pub fn solution(input: String) -> (i32, i32) {
+pub fn solution(input: String) -> (String, String) {
     let grid: LightGrid = input.as_str().parse().unwrap();
-    let p2 = grid
+    let light_coordinates = grid
         .untangle()
         .world_coordinates_of([(1, (47, 30)), (2, (29, 59)), (3, (56, 35))], 2026);
-    // TODO modify output format
-    println!("{p2:?}");
-    (grid.center().index() as i32, 0)
+    (
+        grid.center().index().to_string(),
+        format!("{},{}", light_coordinates.0, light_coordinates.1),
+    )
 }
 
 #[cfg(test)]

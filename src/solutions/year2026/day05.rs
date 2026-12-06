@@ -22,7 +22,6 @@ fn part_one(buttons: &ButtonSequence) -> i32 {
 
     use itertools::Itertools;
     let result = reachables.iter().unique().sum::<u64>();
-    println!("final reuslt: {result}");
     result as i32
 }
 
@@ -42,7 +41,6 @@ fn part_two(buttons: &ButtonSequence) -> i32 {
         let (value, safety) = sequence_value(current_sequence.as_slice());
         let new = !reachables.iter().contains(&value);
         if new {
-            println!("{value}");
             reachables.push(value);
         }
 

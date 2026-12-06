@@ -10,6 +10,7 @@ pub fn solution(input: String) -> (i32, i32) {
         .map(|e| BarCode::from_str(e).unwrap().reprint_cost())
         .sum();
 
+    // TODO where is part2?
     (a, 0)
 }
 

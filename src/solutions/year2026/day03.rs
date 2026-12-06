@@ -1,6 +1,7 @@
 use std::str::FromStr;
 
 pub fn solution(input: String) -> (i32, i32) {
+    // TODO
     (part_one(input.as_str()), 0)
 }
 
@@ -74,7 +75,6 @@ impl Forest {
         for i in 1..=self.size().max_value() {
             for rot in 1..self.size().max_value() {
                 if self.is_square_at(coordinate, i, rot) {
-                    println!("Square at {coordinate:?}");
                     result += 1;
                 }
             }
