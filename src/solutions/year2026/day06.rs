@@ -161,8 +161,8 @@ impl UntangledLightGrid {
     /// into world coordinates (given by the anchor position).
     fn anchor_shift(&self, anchor: (LightId, (u16, u16))) -> (i16, i16) {
         (
-            anchor.1.0 as i16 - self.coordinates(anchor.0).0 as i16,
-            anchor.1.1 as i16 - self.coordinates(anchor.0).1 as i16,
+            anchor.1.0 as i16 - self.coordinates(anchor.0).0,
+            anchor.1.1 as i16 - self.coordinates(anchor.0).1,
         )
     }
 

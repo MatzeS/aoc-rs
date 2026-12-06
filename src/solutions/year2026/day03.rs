@@ -69,7 +69,7 @@ impl Forest {
                 result += 1;
             }
         }
-        return result;
+        result
     }
 
     pub fn count_rotated_squares(&self) -> i32 {
@@ -93,7 +93,7 @@ impl Forest {
                 }
             }
         }
-        return result;
+        result
     }
 
     pub fn is_tree_at(&self, coordinate: Coordinate) -> bool {

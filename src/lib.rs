@@ -66,6 +66,7 @@ macro_rules! dispatch {
     };
 }
 
+#[allow(clippy::zero_prefixed_literal)]
 pub fn solve(puzzle: PuzzleId, input: String) -> Solution {
     dispatch!(puzzle, input;
         2015 => [01, 02]

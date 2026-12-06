@@ -20,14 +20,14 @@ fn microwave_input<'a>() -> impl Parser<'a, &'a str, ButtonSequence> {
             .then(just("->"))
             .then(number())
             .map(|((a, _), b)| Button::Replace { from: a, to: b }),
-        number().map(|d| Button::Append(d)),
+        number().map(Button::Append),
         just("bksp").to(Button::Backspace),
         just("oct").to(Button::Octal),
     ))
     .delimited_by(just('['), just(']'))
     .separated_by(just(' '))
     .collect::<Vec<_>>()
-    .map(|e| ButtonSequence(e))
+    .map(ButtonSequence)
 }
 
 fn number<'a>() -> impl Parser<'a, &'a str, Number> {

@@ -171,7 +171,7 @@ impl Microwave {
             *self = backup;
             return true;
         }
-        return false;
+        false
     }
 }
 
