@@ -70,6 +70,7 @@ macro_rules! dispatch {
 pub fn solve(puzzle: PuzzleId, input: String) -> Solution {
     dispatch!(puzzle, input;
         2015 => [01, 02]
+        2024=> [11]
         2026 => [01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12]
     )
 }
