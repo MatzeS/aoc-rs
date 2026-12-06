@@ -48,25 +48,27 @@ pub enum Part {
     Two,
 }
 
-pub type Solution = (i32, i32);
+pub type Solution = (String, String);
+
+macro_rules! dispatch {
+    ($puzzle:expr, $input:expr; $( $year:literal => [ $( $day:literal ),* $(,)? ] )*) => {
+        paste::paste! {
+            match ($puzzle.year, $puzzle.day) {
+                $( $(
+                    ($year, $day) => {
+                        let (a, b) = solutions::[<year $year>]::[<day $day>]::solution($input);
+                        (a.to_string(), b.to_string())
+                    },
+                )* )*
+                (y, d) => panic!("unimplemented: year {y} day {d}"),
+            }
+        }
+    };
+}
 
 pub fn solve(puzzle: PuzzleId, input: String) -> Solution {
-    // TODO generic over puzzle input
-    if puzzle.year == 2026 {
-        match puzzle.day {
-            1 => solutions::year2026::day01::solution(input),
-            2 => solutions::year2026::day02::solution(input),
-            3 => solutions::year2026::day03::solution(input),
-            4 => solutions::year2026::day04::solution(input),
-            5 => solutions::year2026::day05::solution(input),
-            6 => solutions::year2026::day06::solution(input),
-            _ => panic!("unimplemented"),
-        }
-    } else {
-        match puzzle.day {
-            1 => solutions::year2015::day01::solution(input),
-            2 => solutions::year2015::day02::solution(input),
-            _ => panic!("unimplemented"),
-        }
-    }
+    dispatch!(puzzle, input;
+        2015 => [01, 02]
+        2026 => [01, 02, 03, 04, 05, 06]
+    )
 }
