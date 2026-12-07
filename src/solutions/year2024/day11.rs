@@ -1,14 +1,19 @@
-use std::str::FromStr;
+use std::{collections::HashMap, str::FromStr};
+
+type Count = usize;
+
+// TODO u8 is blinks
+type Cache = HashMap<(Stone, u8), Count>;
 
 pub fn solution(input: String) -> (String, String) {
     let stones: Stones = input.parse().unwrap();
-    let a = stones.number_of_stones_after_blinks(25);
-    println!("{a}");
-    let b = stones.number_of_stones_after_blinks(75);
+    let mut cache = HashMap::new();
+    let a = stones.number_of_stones_after_blinks(25, &mut cache);
+    let b = stones.number_of_stones_after_blinks(75, &mut cache);
     (a.to_string(), b.to_string())
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 struct Stone(u64);
 
 impl Stone {
@@ -35,15 +40,23 @@ impl Stone {
         }
     }
 
-    fn number_of_stones_after_blinks(&self, blinks: u8) -> usize {
+    fn number_of_stones_after_blinks(&self, blinks: u8, cache: &mut Cache) -> Count {
         if blinks == 0 {
             return 1;
         }
 
+        if let Some(c) = cache.get(&(*self, blinks)) {
+            return *c;
+        }
+
         let (l, r) = self.blink();
-        l.number_of_stones_after_blinks(blinks - 1)
-            + r.map(|r| r.number_of_stones_after_blinks(blinks - 1))
-                .unwrap_or(0)
+        let result = l.number_of_stones_after_blinks(blinks - 1, cache)
+            + r.map(|r| r.number_of_stones_after_blinks(blinks - 1, cache))
+                .unwrap_or(0);
+
+        cache.insert((*self, blinks), result);
+
+        result
     }
 }
 
@@ -65,14 +78,14 @@ impl Stones {
     }
 
     #[allow(dead_code)]
-    fn count(&mut self) -> usize {
+    fn count(&mut self) -> Count {
         self.0.len()
     }
 
-    fn number_of_stones_after_blinks(&self, blinks: u8) -> usize {
+    fn number_of_stones_after_blinks(&self, blinks: u8, cache: &mut Cache) -> Count {
         self.0
             .iter()
-            .map(|e| e.number_of_stones_after_blinks(blinks))
+            .map(|e| e.number_of_stones_after_blinks(blinks, cache))
             .sum()
     }
 }
