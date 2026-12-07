@@ -34,7 +34,7 @@ struct InstructionList(Vec<Instruction>);
 
 impl InstructionList {
     fn locate(&self, location: &str) -> Option<Coordinates> {
-        let instruction = self.0.iter().find(|i| i.location == location)?;
+        let instruction = self.iter().find(|i| i.location == location)?;
         match instruction.reference {
             Reference::At(c) => Some(c),
             Reference::From((dx, dy), ref l) => {
@@ -55,7 +55,6 @@ impl InstructionList {
 
     fn find_giant_x(&self) -> Coordinates {
         let points: HashMap<String, usize> = self
-            .0
             .iter()
             .flat_map(|i| match &i.reference {
                 Reference::At(_) => vec![i.location.clone()],
@@ -68,13 +67,12 @@ impl InstructionList {
             .map(|(index, name)| (name.clone(), index))
             .collect();
 
-        let instructions = &self.0;
-        let rows = instructions.len();
+        let rows = self.len();
         let cols = points.len();
         let mut matrix = nalgebra::DMatrix::<f64>::zeros(rows, cols);
         let mut vector = nalgebra::DMatrix::<f64>::zeros(rows, 2);
 
-        for (index, instruction) in instructions.iter().enumerate() {
+        for (index, instruction) in self.iter().enumerate() {
             let instruction_location_column = points[&instruction.location];
 
             match &instruction.reference {
@@ -169,32 +167,33 @@ impl FromStr for InstructionList {
     }
 }
 
+impl std::ops::Deref for InstructionList {
+    type Target = [Instruction];
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const EXAMPLE: &str = "A is at 10606,13707
-B is +17,-161 from A
-C is -91,+60 from D
-E is at 10379,13888
-SHOVEL is between F and C
-F is at 9960,13817
-D is between E and B";
+    const EXAMPLE: &str = "A is at 10606,13707\nB is +17,-161 from A\nC is -91,+60 from D\nE is at 10379,13888\nSHOVEL is between F and C\nF is at 9960,13817\nD is between E and B";
 
     #[test]
     fn test_parse_example() {
         let input: InstructionList = EXAMPLE.parse().unwrap();
-        // TODO deref accessor
-        assert_eq!(input.0[0].location, "A");
-        assert_eq!(input.0[0].reference, Reference::At((10606, 13707)));
-        assert_eq!(input.0[1].location, "B");
+        assert_eq!(input[0].location, "A");
+        assert_eq!(input[0].reference, Reference::At((10606, 13707)));
+        assert_eq!(input[1].location, "B");
         assert_eq!(
-            input.0[1].reference,
+            input[1].reference,
             Reference::From((17, -161), "A".to_string())
         );
-        assert_eq!(input.0[4].location, "SHOVEL");
+        assert_eq!(input[4].location, "SHOVEL");
         assert_eq!(
-            input.0[4].reference,
+            input[4].reference,
             Reference::Between("F".to_string(), "C".to_string())
         );
     }
