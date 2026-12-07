@@ -1,10 +1,10 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, str::FromStr};
 
 use chumsky::prelude::*;
 use itertools::Itertools;
 
 pub fn solution(input: String) -> (String, String) {
-    let input = parse_input(input.as_str());
+    let input: InstructionList = input.as_str().parse().unwrap();
     let shovel = input.locate("SHOVEL").unwrap();
     let x = input.find_giant_x();
 
@@ -71,8 +71,8 @@ impl InstructionList {
         let instructions = &self.0;
         let rows = instructions.len();
         let cols = points.len();
-        let mut matrix = nalgebra::DMatrix::<f32>::zeros(rows, cols);
-        let mut vector = nalgebra::DMatrix::<f32>::zeros(rows, 2);
+        let mut matrix = nalgebra::DMatrix::<f64>::zeros(rows, cols);
+        let mut vector = nalgebra::DMatrix::<f64>::zeros(rows, 2);
 
         for (index, instruction) in instructions.iter().enumerate() {
             let instruction_location_column = points[&instruction.location];
@@ -80,16 +80,15 @@ impl InstructionList {
             match &instruction.reference {
                 Reference::At(c) => {
                     matrix[(index, instruction_location_column)] = 1.0;
-                    vector[(index, 0)] = c.0 as f32;
-                    vector[(index, 1)] = c.1 as f32;
+                    vector[(index, 0)] = c.0 as f64;
+                    vector[(index, 1)] = c.1 as f64;
                 }
                 Reference::From((dx, dy), f) => {
                     matrix[(index, instruction_location_column)] = 1.0;
                     let f_col = points[f];
                     matrix[(index, f_col)] = -1.0;
-                    // TODO sign
-                    vector[(index, 0)] = *dx as f32;
-                    vector[(index, 1)] = *dy as f32;
+                    vector[(index, 0)] = *dx as f64;
+                    vector[(index, 1)] = *dy as f64;
                 }
                 Reference::Between(a, b) => {
                     matrix[(index, instruction_location_column)] = 2.0;
@@ -102,11 +101,11 @@ impl InstructionList {
         }
 
         let svd = matrix.svd(true, true);
-        let solution = svd.solve(&vector, f32::EPSILON).unwrap();
+        let solution = svd.solve(&vector, f64::EPSILON).unwrap();
 
         let x_index = points["X"];
         let (x, y) = (solution[(x_index, 0)], solution[(x_index, 1)]);
-        // println!("{:?}", (x, y));
+        println!("{:?}", (x, y));
         let (x, y) = (x.round() as i32, y.round() as i32);
         (x, y)
     }
@@ -138,9 +137,6 @@ fn instruction_list<'a>() -> impl Parser<'a, &'a str, InstructionList> {
     location_name()
         .then_ignore(just(' '))
         .then(choice((
-            // E is at 10379,13888
-            // G is +0,-0 from H
-            // SHOVEL is between F and C
             just("is at ").ignore_then(coordinates()).map(Reference::At),
             just("is ")
                 .ignore_then(coordinates())
@@ -162,13 +158,15 @@ fn instruction_list<'a>() -> impl Parser<'a, &'a str, InstructionList> {
         .map(InstructionList)
 }
 
-// //  TODO you could build this as str references instead of small strings
-fn parse_input(input: &str) -> InstructionList {
-    // TODO lines iterator
-    instruction_list()
-        .parse(input.trim())
-        .into_result()
-        .unwrap()
+impl FromStr for InstructionList {
+    type Err = anyhow::Error;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        instruction_list()
+            .parse(s.trim())
+            .into_result()
+            .map_err(|e| anyhow::anyhow!("{e:?}"))
+    }
 }
 
 #[cfg(test)]
@@ -182,11 +180,10 @@ E is at 10379,13888
 SHOVEL is between F and C
 F is at 9960,13817
 D is between E and B";
-    // const EXAMPLE: &str = "A is at 10606,13707\nG is 0,0 from H\nF is at 9960,13817";
 
     #[test]
     fn test_parse_example() {
-        let input = parse_input(EXAMPLE);
+        let input: InstructionList = EXAMPLE.parse().unwrap();
         // TODO deref accessor
         assert_eq!(input.0[0].location, "A");
         assert_eq!(input.0[0].reference, Reference::At((10606, 13707)));
@@ -204,7 +201,7 @@ D is between E and B";
 
     #[test]
     fn test_example() {
-        let input = parse_input(EXAMPLE);
+        let input: InstructionList = EXAMPLE.parse().unwrap();
         let (x, y) = input.locate("SHOVEL").unwrap();
         assert_eq!(x, 10185);
         assert_eq!(y, 13797);
