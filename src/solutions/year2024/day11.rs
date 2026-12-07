@@ -1,15 +1,10 @@
 use std::str::FromStr;
 
 pub fn solution(input: String) -> (String, String) {
-    let mut stones: Stones = input.parse().unwrap();
-    for _ in 0..25 {
-        stones.blink();
-    }
-    let a = stones.count();
-    // for _ in 0..50 {
-    //     stones.blink();
-    // }
-    let b = stones.count();
+    let stones: Stones = input.parse().unwrap();
+    let a = stones.number_of_stones_after_blinks(25);
+    println!("{a}");
+    let b = stones.number_of_stones_after_blinks(75);
     (a.to_string(), b.to_string())
 }
 
@@ -39,11 +34,23 @@ impl Stone {
             (Stone(self.0 * 2024), None)
         }
     }
+
+    fn number_of_stones_after_blinks(&self, blinks: u8) -> usize {
+        if blinks == 0 {
+            return 1;
+        }
+
+        let (l, r) = self.blink();
+        l.number_of_stones_after_blinks(blinks - 1)
+            + r.map(|r| r.number_of_stones_after_blinks(blinks - 1))
+                .unwrap_or(0)
+    }
 }
 
 struct Stones(Vec<Stone>);
 
 impl Stones {
+    #[allow(dead_code)]
     fn blink(&mut self) {
         let mut result = Vec::new();
         for s in self.0.iter() {
@@ -57,8 +64,16 @@ impl Stones {
         self.0 = result;
     }
 
+    #[allow(dead_code)]
     fn count(&mut self) -> usize {
         self.0.len()
+    }
+
+    fn number_of_stones_after_blinks(&self, blinks: u8) -> usize {
+        self.0
+            .iter()
+            .map(|e| e.number_of_stones_after_blinks(blinks))
+            .sum()
     }
 }
 
