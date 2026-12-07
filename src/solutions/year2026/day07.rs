@@ -1,15 +1,22 @@
+use std::collections::HashMap;
+
 use chumsky::prelude::*;
+use itertools::Itertools;
 
 pub fn solution(input: String) -> (String, String) {
     let input = parse_input(input.as_str());
-    let (x, y) = input.locate("SHOVEL");
+    let shovel = input.locate("SHOVEL").unwrap();
+    let x = input.find_giant_x();
 
-    (format!("{},{}", x, y), "".to_string())
+    (
+        format!("{},{}", shovel.0, shovel.1),
+        format!("{},{}", x.0, x.1),
+    )
 }
 
 type Coordinates = (i32, i32);
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct Instruction {
     location: String,
     reference: Reference,
@@ -26,24 +33,82 @@ enum Reference {
 struct InstructionList(Vec<Instruction>);
 
 impl InstructionList {
-    fn locate(&self, location: &str) -> Coordinates {
-        let instruction = self.0.iter().find(|i| i.location == location).unwrap();
+    fn locate(&self, location: &str) -> Option<Coordinates> {
+        let instruction = self.0.iter().find(|i| i.location == location)?;
         match instruction.reference {
-            Reference::At(c) => c,
+            Reference::At(c) => Some(c),
             Reference::From((dx, dy), ref l) => {
-                let (x, y) = self.locate(l.as_str());
-                (x + dx, y + dy)
+                let (x, y) = self.locate(l.as_str())?;
+                Some((x + dx, y + dy))
             }
             Reference::Between(ref a, ref b) => {
-                let (ax, ay) = self.locate(a);
-                let (bx, by) = self.locate(b);
+                let (ax, ay) = self.locate(a)?;
+                let (bx, by) = self.locate(b)?;
 
                 let dx = bx - ax;
                 let dy = by - ay;
 
-                (ax + dx / 2, ay + dy / 2)
+                Some((ax + dx / 2, ay + dy / 2))
             }
         }
+    }
+
+    fn find_giant_x(&self) -> Coordinates {
+        let points: HashMap<String, usize> = self
+            .0
+            .iter()
+            .flat_map(|i| match &i.reference {
+                Reference::At(_) => vec![i.location.clone()],
+                Reference::From(_, l) => vec![i.location.clone(), l.clone()],
+                Reference::Between(a, b) => vec![i.location.clone(), a.clone(), b.clone()],
+            })
+            .sorted()
+            .unique()
+            .enumerate()
+            .map(|(index, name)| (name.clone(), index))
+            .collect();
+
+        let instructions = &self.0;
+        let rows = instructions.len();
+        let cols = points.len();
+        let mut matrix = nalgebra::DMatrix::<f32>::zeros(rows, cols);
+        let mut vector = nalgebra::DMatrix::<f32>::zeros(rows, 2);
+
+        for (index, instruction) in instructions.iter().enumerate() {
+            let instruction_location_column = points[&instruction.location];
+
+            match &instruction.reference {
+                Reference::At(c) => {
+                    matrix[(index, instruction_location_column)] = 1.0;
+                    vector[(index, 0)] = c.0 as f32;
+                    vector[(index, 1)] = c.1 as f32;
+                }
+                Reference::From((dx, dy), f) => {
+                    matrix[(index, instruction_location_column)] = 1.0;
+                    let f_col = points[f];
+                    matrix[(index, f_col)] = -1.0;
+                    // TODO sign
+                    vector[(index, 0)] = *dx as f32;
+                    vector[(index, 1)] = *dy as f32;
+                }
+                Reference::Between(a, b) => {
+                    matrix[(index, instruction_location_column)] = 2.0;
+                    let a_col = points[a];
+                    matrix[(index, a_col)] = -1.0;
+                    let b_col = points[b];
+                    matrix[(index, b_col)] = -1.0;
+                }
+            }
+        }
+
+        let svd = matrix.svd(true, true);
+        let solution = svd.solve(&vector, f32::EPSILON).unwrap();
+
+        let x_index = points["X"];
+        let (x, y) = (solution[(x_index, 0)], solution[(x_index, 1)]);
+        // println!("{:?}", (x, y));
+        let (x, y) = (x.round() as i32, y.round() as i32);
+        (x, y)
     }
 }
 
@@ -140,7 +205,7 @@ D is between E and B";
     #[test]
     fn test_example() {
         let input = parse_input(EXAMPLE);
-        let (x, y) = input.locate("SHOVEL");
+        let (x, y) = input.locate("SHOVEL").unwrap();
         assert_eq!(x, 10185);
         assert_eq!(y, 13797);
     }
