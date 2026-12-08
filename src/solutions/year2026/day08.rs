@@ -100,42 +100,46 @@ impl PasswordInstructions {
     fn generate_lazy(&self) -> String {
         (0..self.length)
             .map(|e| e + self.start - 1)
-            .map(|e| origin(e, self.seed.len()))
+            .map(|e| self.origin(e))
             .map(|e| self.seed.get(e..=e).unwrap())
             .collect()
     }
-}
 
-fn has_been_read_from(position: usize, seed_length: usize) -> usize {
-    let round = required_rounds(position, seed_length);
-    round - 1 + index_in_round_copy(position, seed_length)
-}
+    fn seed_length(&self) -> usize {
+        self.seed.len()
+    }
 
-fn required_rounds(position: usize, input_length: usize) -> usize {
-    for round in 0.. {
-        if length_after_rounds(round, input_length) > position {
-            return round;
+    fn read_from(&self, position: usize) -> usize {
+        let round = self.required_rounds(position);
+        round - 1 + self.index_in_round_copy(position)
+    }
+
+    fn required_rounds(&self, position: usize) -> usize {
+        for round in 0.. {
+            if self.length_after_rounds(round) > position {
+                return round;
+            }
         }
+        unreachable!()
     }
-    unreachable!()
-}
 
-fn length_after_rounds(rounds: usize, seed_length: usize) -> usize {
-    rounds * (rounds + 1) / 2 + seed_length
-}
-
-fn index_in_round_copy(position: usize, seed_length: usize) -> usize {
-    let generated_in_round = required_rounds(position, seed_length);
-    let length = length_after_rounds(generated_in_round, seed_length);
-
-    length - position - 1
-}
-
-fn origin(mut position: usize, seed_length: usize) -> usize {
-    while position >= seed_length {
-        position = has_been_read_from(position, seed_length);
+    fn length_after_rounds(&self, rounds: usize) -> usize {
+        rounds * (rounds + 1) / 2 + self.seed_length()
     }
-    position
+
+    fn index_in_round_copy(&self, position: usize) -> usize {
+        let generated_in_round = self.required_rounds(position);
+        let length = self.length_after_rounds(generated_in_round);
+
+        length - position - 1
+    }
+
+    fn origin(&self, mut position: usize) -> usize {
+        while position >= self.seed_length() {
+            position = self.read_from(position);
+        }
+        position
+    }
 }
 
 #[cfg(test)]
@@ -144,73 +148,78 @@ mod tests {
 
     #[test]
     fn test_index_in_round_copy() {
+        let input: PasswordInstructions = EXAMPLE.parse().unwrap();
         // abcdeacbedccaed
         // 000001223334444
         // 012345678901234
-        assert_eq!(index_in_round_copy(5, 5), 0);
-        assert_eq!(index_in_round_copy(6, 5), 1);
-        assert_eq!(index_in_round_copy(7, 5), 0);
-        assert_eq!(index_in_round_copy(8, 5), 2);
+        assert_eq!(input.index_in_round_copy(5), 0);
+        assert_eq!(input.index_in_round_copy(6), 1);
+        assert_eq!(input.index_in_round_copy(7), 0);
+        assert_eq!(input.index_in_round_copy(8), 2);
     }
 
     #[test]
     fn test_has_been_read_from() {
-        assert_eq!(has_been_read_from(5, 5), 0);
+        let input: PasswordInstructions = EXAMPLE.parse().unwrap();
+        assert_eq!(input.read_from(5), 0);
 
         // abcdeacbedc
         // 01234567890
         //   ^       ^
-        assert_eq!(has_been_read_from(7, 5), 1);
-        assert_eq!(has_been_read_from(6, 5), 2);
-        assert_eq!(has_been_read_from(10, 5), 2);
+        assert_eq!(input.read_from(7), 1);
+        assert_eq!(input.read_from(6), 2);
+        assert_eq!(input.read_from(10), 2);
 
         // abcdeacbedccaed
         // 012345678901234
-        assert_eq!(has_been_read_from(8, 5), 4);
-        assert_eq!(has_been_read_from(9, 5), 3);
+        assert_eq!(input.read_from(8), 4);
+        assert_eq!(input.read_from(9), 3);
     }
 
     #[test]
     fn test_required_rounds() {
+        let input: PasswordInstructions = EXAMPLE.parse().unwrap();
         // abcdeacbedccaed
         // 000001223334444
         // 012345678901234
-        assert_eq!(required_rounds(0, 5), 0);
-        assert_eq!(required_rounds(1, 5), 0);
-        assert_eq!(required_rounds(4, 5), 0);
-        assert_eq!(required_rounds(5, 5), 1);
-        assert_eq!(required_rounds(6, 5), 2);
-        assert_eq!(required_rounds(7, 5), 2);
-        assert_eq!(required_rounds(8, 5), 3);
-        assert_eq!(required_rounds(9, 5), 3);
-        assert_eq!(required_rounds(10, 5), 3);
-        assert_eq!(required_rounds(11, 5), 4);
-        assert_eq!(required_rounds(12, 5), 4);
-        assert_eq!(required_rounds(13, 5), 4);
-        assert_eq!(required_rounds(14, 5), 4);
-        assert_eq!(required_rounds(15, 5), 5);
+        assert_eq!(input.required_rounds(0), 0);
+        assert_eq!(input.required_rounds(1), 0);
+        assert_eq!(input.required_rounds(4), 0);
+        assert_eq!(input.required_rounds(5), 1);
+        assert_eq!(input.required_rounds(6), 2);
+        assert_eq!(input.required_rounds(7), 2);
+        assert_eq!(input.required_rounds(8), 3);
+        assert_eq!(input.required_rounds(9), 3);
+        assert_eq!(input.required_rounds(10), 3);
+        assert_eq!(input.required_rounds(11), 4);
+        assert_eq!(input.required_rounds(12), 4);
+        assert_eq!(input.required_rounds(13), 4);
+        assert_eq!(input.required_rounds(14), 4);
+        assert_eq!(input.required_rounds(15), 5);
     }
 
     #[test]
     fn test_length_after_round() {
+        let input: PasswordInstructions = EXAMPLE.parse().unwrap();
         // abcdeacbedccaed
         // 000001223334444
         // 012345678901234
-        assert_eq!(length_after_rounds(0, 5), 5);
-        assert_eq!(length_after_rounds(1, 5), 6);
-        assert_eq!(length_after_rounds(2, 5), 8);
-        assert_eq!(length_after_rounds(3, 5), 11);
-        assert_eq!(length_after_rounds(4, 5), 15);
+        assert_eq!(input.length_after_rounds(0), 5);
+        assert_eq!(input.length_after_rounds(1), 6);
+        assert_eq!(input.length_after_rounds(2), 8);
+        assert_eq!(input.length_after_rounds(3), 11);
+        assert_eq!(input.length_after_rounds(4), 15);
     }
 
     #[test]
     fn test_origin() {
+        let input: PasswordInstructions = EXAMPLE.parse().unwrap();
         // abcdeacbedccaed
         // 012345678901234
-        assert_eq!(origin(11, 5), 2);
-        assert_eq!(origin(12, 5), 0);
-        assert_eq!(origin(13, 5), 4);
-        assert_eq!(origin(14, 5), 3);
+        assert_eq!(input.origin(11), 2);
+        assert_eq!(input.origin(12), 0);
+        assert_eq!(input.origin(13), 4);
+        assert_eq!(input.origin(14), 3);
     }
 
     #[test]
@@ -248,5 +257,6 @@ mod tests {
         assert_eq!(input.start, 60);
         assert_eq!(input.length, 8);
         assert_eq!(input.end(), 68);
+        assert_eq!(input.seed_length(), 5);
     }
 }
