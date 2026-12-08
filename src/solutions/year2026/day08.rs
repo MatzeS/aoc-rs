@@ -1,68 +1,108 @@
-pub fn solution(_input: String) -> (String, String) {
-    let input = Input {
-        seed: "krdhjtcf".to_string(),
-        start: 1589,
-        length: 16,
-    };
+use std::str::FromStr;
 
-    let part1 = input.clone().run();
-
-    let part2 = input.run2(true);
-
+pub fn solution(input: String) -> (String, String) {
+    let mut input: PasswordInstructions = input.parse().unwrap();
+    let part1 = input.clone().generate();
+    input.start += 100000000000000;
+    let part2 = input.generate_lazy();
     (part1, part2)
 }
 
 #[derive(Debug, Clone)]
-struct Input {
+struct PasswordInstructions {
     seed: String,
     start: usize,
     length: usize,
 }
 
-fn step(input: &str, round: usize) -> String {
-    let append = input
-        .chars()
-        .skip(round - 1)
-        .take(round)
-        .collect::<Vec<_>>()
-        .into_iter()
-        .rev()
-        .collect::<String>();
+impl FromStr for PasswordInstructions {
+    type Err = anyhow::Error;
 
-    format!("{input}{append}")
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let [seed, start, length] = s
+            .lines()
+            .map(|e| e.split_once(": "))
+            .collect::<Option<Vec<_>>>()
+            .ok_or(anyhow::anyhow!(
+                "Input is malformed, not all lines are splittable at ': '."
+            ))?
+            .into_iter()
+            .map(|e| e.1)
+            .collect::<Vec<_>>()
+            .try_into()
+            .map_err(|e: Vec<&str>| {
+                anyhow::anyhow!("Input is malformed, not three elements: {e:?}")
+            })?;
+
+        Ok(PasswordInstructions {
+            seed: seed.to_string(),
+            start: start.parse()?,
+            length: length.parse()?,
+        })
+    }
 }
 
-impl Input {
-    fn run2(&self, large: bool) -> String {
-        (0..self.length)
-            .map(|e| e + self.start - 1 + if large { 100000000000000 } else { 0 })
-            .map(|e| origin(e, self.seed.len()))
-            .map(|e| self.seed.get(e..=e).unwrap())
-            .collect()
-    }
+#[derive(Debug, Clone)]
+struct PasswordGenerator {
+    round: usize,
+    buffer: String,
+}
 
-    fn run(&mut self) -> String {
-        let mut round = 1;
-        loop {
-            if let Some(password) = self.read_password() {
-                return password;
-            }
-            self.step(round);
-            round += 1;
+impl From<&PasswordInstructions> for PasswordGenerator {
+    fn from(value: &PasswordInstructions) -> Self {
+        Self {
+            round: 0,
+            buffer: value.seed.clone(),
         }
     }
+}
 
-    fn read_password(&self) -> Option<String> {
-        let required_length = self.start + self.length;
-        if self.seed.len() < required_length {
+impl PasswordGenerator {
+    fn append_round(&mut self) {
+        self.round += 1;
+        self.buffer.reserve(self.round);
+        self.buffer
+            .as_str()
+            .chars()
+            .skip(self.round - 1)
+            .take(self.round)
+            .collect::<Vec<_>>()
+            // TODO this requries a heap allocation, which could be avoided using unsafe
+            .into_iter()
+            .rev()
+            .for_each(|c| self.buffer.push(c));
+    }
+}
+
+impl PasswordInstructions {
+    fn end(&self) -> usize {
+        self.start + self.length
+    }
+
+    fn read_password<'a>(&self, buffer: &'a str) -> Option<&'a str> {
+        if buffer.len() < self.end() {
             return None;
         }
 
-        Some(self.seed[(self.start - 1)..(self.start + self.length - 1)].to_string())
+        Some(&buffer[(self.start - 1)..(self.end() - 1)])
     }
 
-    fn step(&mut self, round: usize) {
-        self.seed = step(self.seed.as_str(), round);
+    fn generate(&self) -> String {
+        let mut generator = PasswordGenerator::from(self);
+        loop {
+            if let Some(password) = self.read_password(generator.buffer.as_str()) {
+                return password.to_string();
+            }
+            generator.append_round();
+        }
+    }
+
+    fn generate_lazy(&self) -> String {
+        (0..self.length)
+            .map(|e| e + self.start - 1)
+            .map(|e| origin(e, self.seed.len()))
+            .map(|e| self.seed.get(e..=e).unwrap())
+            .collect()
     }
 }
 
@@ -77,13 +117,6 @@ fn required_rounds(position: usize, input_length: usize) -> usize {
             return round;
         }
     }
-
-    // for round in 0.. {
-    //     position -= round;
-    //     if position < input_length {
-    //         return round;
-    //     }
-    // }
     unreachable!()
 }
 
@@ -181,20 +214,39 @@ mod tests {
     }
 
     #[test]
-    fn test_step() {
-        assert_eq!(step("abcde", 1), "abcdea");
-        assert_eq!(step("abcdea", 2), "abcdeacb");
+    fn test_append_round() {
+        let mut generator = PasswordGenerator {
+            round: 0,
+            buffer: "abcde".to_string(),
+        };
+        generator.append_round();
+        assert_eq!(generator.buffer, "abcdea");
+        generator.append_round();
+        assert_eq!(generator.buffer, "abcdeacb");
+        generator.append_round();
+        generator.append_round();
+        assert_eq!(generator.buffer, "abcdeacbedccaed");
     }
 
     #[test]
     fn test_parse_example() {
-        let input = Input {
+        let input = PasswordInstructions {
             seed: "abcde".to_string(),
             start: 60,
             length: 8,
         };
-        assert_eq!(input.clone().run(), "dceacbed");
-        assert_eq!(input.run2(false), "dceacbed");
-        assert_eq!(input.run2(true), "edebcaac")
+        assert_eq!(input.generate(), "dceacbed");
+        assert_eq!(input.generate_lazy(), "dceacbed");
+    }
+
+    const EXAMPLE: &str = "Seed: abcde\nPassword start: 60\nPassword length: 8";
+
+    #[test]
+    fn test_parse_input() {
+        let input: PasswordInstructions = EXAMPLE.parse().unwrap();
+        assert_eq!(input.seed, "abcde");
+        assert_eq!(input.start, 60);
+        assert_eq!(input.length, 8);
+        assert_eq!(input.end(), 68);
     }
 }
