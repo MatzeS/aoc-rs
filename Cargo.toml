@@ -16,3 +16,12 @@ paste = "1.0.15"
 petgraph = "0.8.3"
 reqwest = "0.13.5"
 tokio = { version = "1.54.1", features = ["fs", "macros", "rt-multi-thread"] }
+
+[profile.release]
+opt-level = 3          # maximum optimization (already the default for release)
+lto = "fat"            # full link-time optimization across all crates
+codegen-units = 1      # one codegen unit, so LLVM can optimize across the whole crate
+panic = "abort"        # no unwinding: smaller binary, slightly faster
+strip = true           # strip symbols from the binary
+debug = false          # no debug info
+incremental = false

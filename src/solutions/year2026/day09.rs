@@ -12,6 +12,8 @@ pub fn solution(input: String) -> (String, String) {
     board.deduce();
     let part1 = board.print_cost();
 
+    // println!("{board}");
+
     board.complete();
     let part2 = board.print_cost();
 
@@ -31,7 +33,10 @@ enum Tile {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Board(ndarray::Array2<Tile>);
+struct Board {
+    grid: ndarray::Array2<Tile>,
+    completed_path_length: usize,
+}
 
 type Cost = u64;
 
@@ -49,6 +54,7 @@ impl Tile {
         }
     }
 
+    #[inline]
     fn can_connect_from(&self, direction: Direction) -> bool {
         use Direction::*;
         match self {
@@ -63,6 +69,7 @@ impl Tile {
         }
     }
 
+    #[inline]
     fn must_connect_to(&self, direction: Direction) -> bool {
         use Direction::*;
         match self {
@@ -77,16 +84,12 @@ impl Tile {
         }
     }
 
-    fn available_directions(&self) -> Vec<Direction> {
+    #[inline]
+    fn available_directions(&self) -> impl Iterator<Item = Direction> + '_ {
         use Direction::*;
-        let mut result = Vec::with_capacity(4);
-        for d in [East, West, North, South] {
-            if self.can_connect_from(d) {
-                result.push(d);
-            }
-        }
-
-        result
+        [East, West, North, South]
+            .into_iter()
+            .filter(|d| self.can_connect_from(*d))
     }
 }
 
@@ -193,11 +196,11 @@ impl Board {
                 }
             }
 
-            if self.0 == write_copy.0 {
+            if self.grid == write_copy.grid {
                 return;
             }
 
-            self.0 = write_copy.0;
+            self.grid = write_copy.grid;
         }
     }
 
@@ -206,6 +209,8 @@ impl Board {
     }
 
     fn complete(&mut self) {
+        self.completed_path_length = self.iter().filter(|t| **t != Tile::Obstruction).count();
+
         use Direction::*;
         // this is a depth first search on a snake path from 0,0 to 0,0.
         // if the board is completed afterwards
@@ -244,7 +249,9 @@ impl Board {
 
     // Returns true if the path is completed
     fn find_path(&self, path: &mut Path) -> bool {
-        // println!("{:?}", path.position());
+        if path.len() % 1000 == 0 {
+            println!("{:?}", path.len());
+        }
         let tile = self[path.position()];
         let directions = tile.available_directions();
         // println!(
@@ -281,7 +288,7 @@ impl Board {
             };
 
             let (nx, ny) = path.next(d);
-            let next_tile = self.0[(nx, ny)];
+            let next_tile = self[(nx, ny)];
             if !next_tile.can_connect_from(d.flip()) {
                 // println!("{:?}", path.0);
                 // println!("{},{} cannot go {:?}, there is {:?}", nx, ny, d, next_tile);
@@ -295,6 +302,7 @@ impl Board {
                 }
             }
 
+            // TODO do not step back
             if !path.is_looping_with(d) {
                 path.push(d);
                 if self.find_path(path) {
@@ -306,18 +314,21 @@ impl Board {
         false
     }
 
+    #[inline]
     fn completed_length(&self) -> usize {
-        self.iter().filter(|t| **t != Tile::Obstruction).count()
+        self.completed_path_length
     }
 }
 
 struct Path(Vec<(usize, usize)>);
 
 impl Path {
+    #[inline]
     fn len(&self) -> usize {
         self.0.len() - 1
     }
 
+    #[inline]
     fn next(&self, direction: Direction) -> (usize, usize) {
         let (mut x, mut y) = *self.0.last().unwrap();
         match direction {
@@ -329,14 +340,17 @@ impl Path {
         (x, y)
     }
 
+    #[inline]
     fn push(&mut self, direction: Direction) {
         self.0.push(self.next(direction));
     }
 
+    #[inline]
     fn pop(&mut self) {
         self.0.pop();
     }
 
+    #[inline]
     fn iter_direction(&self) -> impl Iterator<Item = &'_ Direction> {
         self.0.iter().tuple_windows().map(|((ax, ay), (bx, by))| {
             let dx = (*bx as i16) - (*ax as i16);
@@ -351,20 +365,24 @@ impl Path {
         })
     }
 
+    #[inline]
     fn position(&self) -> (usize, usize) {
         *self.0.last().unwrap()
     }
 
+    #[inline]
     fn is_looping_with(&self, direction: Direction) -> bool {
         self.is_looping(self.next(direction))
     }
 
+    #[inline]
     fn is_looping(&self, on: (usize, usize)) -> bool {
-        self.0.contains(&on)
+        // self.0.contains(&on)
+        self.0.iter().rev().any(|e| e == &on)
     }
 
     fn new() -> Self {
-        let mut v = Vec::with_capacity(1024);
+        let mut v = Vec::with_capacity(30000);
         v.push((0, 0));
         Self(v)
     }
@@ -408,7 +426,10 @@ impl FromStr for Board {
             }
         }
 
-        Ok(Self(board))
+        Ok(Self {
+            grid: board,
+            completed_path_length: 0,
+        })
     }
 }
 
@@ -443,13 +464,13 @@ impl Deref for Board {
     type Target = ndarray::Array2<Tile>;
 
     fn deref(&self) -> &Self::Target {
-        &self.0
+        &self.grid
     }
 }
 
 impl DerefMut for Board {
     fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.0
+        &mut self.grid
     }
 }
 
