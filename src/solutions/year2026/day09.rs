@@ -13,8 +13,9 @@ pub fn solution(input: String) -> (String, String) {
     let part1 = board.print_cost();
 
     board.complete();
+    let part2 = board.print_cost();
 
-    (format!("{}", part1), "".to_string())
+    (format!("{}", part1), format!("{}", part2))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -246,12 +247,12 @@ impl Board {
         // println!("{:?}", path.position());
         let tile = self[path.position()];
         let directions = tile.available_directions();
-        println!(
-            "available at {:?} {:?}: {:?}",
-            path.position(),
-            tile,
-            directions
-        );
+        // println!(
+        //     "available at {:?} {:?}: {:?}",
+        //     path.position(),
+        //     tile,
+        //     directions
+        // );
         // TODO there must be a better way
         let width = self.shape()[0];
         let height = self.shape()[1];
