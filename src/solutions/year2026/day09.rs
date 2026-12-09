@@ -4,6 +4,8 @@ use std::{
     str::FromStr,
 };
 
+use itertools::Itertools;
+
 pub fn solution(input: String) -> (String, String) {
     let mut board: Board = input.parse().unwrap();
 
@@ -93,6 +95,18 @@ enum Direction {
     South,
     West,
     East,
+}
+
+impl Direction {
+    fn flip(&self) -> Direction {
+        use Direction::*;
+        match self {
+            North => South,
+            South => North,
+            West => East,
+            East => West,
+        }
+    }
 }
 
 impl Board {
@@ -195,10 +209,14 @@ impl Board {
         // this is a depth first search on a snake path from 0,0 to 0,0.
         // if the board is completed afterwards
 
-        let mut path = Path(Vec::new());
-        self.find_path(&mut path);
+        let mut path = Path::new();
+        let result = self.find_path(&mut path);
+        if !result {
+            panic!("no path found");
+        }
+        // println!("completed path: {:?}", path.0);
         use itertools::Itertools;
-        let mut path_copy = Path(Vec::new());
+        let mut path_copy = Path::new();
         for (a, b) in path.iter_direction().tuple_windows() {
             let t = match (a, b) {
                 (North, North) => Tile::Vertical,
@@ -213,10 +231,10 @@ impl Board {
                 (West, South) => Tile::UpperLeftCorner,
                 (East, North) => Tile::LowerRightCorner,
                 (East, South) => Tile::UpperRightCorner,
-                (North, South) => panic!(),
-                (South, North) => panic!(),
-                (West, East) => panic!(),
-                (East, West) => panic!(),
+                (North, South) => panic!("retrack"),
+                (South, North) => panic!("retrack"),
+                (West, East) => panic!("retrack"),
+                (East, West) => panic!("retrack"),
             };
             path_copy.push(*a);
             self[path_copy.position()] = t;
@@ -226,12 +244,14 @@ impl Board {
     // Returns true if the path is completed
     fn find_path(&self, path: &mut Path) -> bool {
         // println!("{:?}", path.position());
-        if path.position() == (0, 0) && path.len() == self.completed_length() {
-            return true;
-        }
-
         let tile = self[path.position()];
         let directions = tile.available_directions();
+        println!(
+            "available at {:?} {:?}: {:?}",
+            path.position(),
+            tile,
+            directions
+        );
         // TODO there must be a better way
         let width = self.shape()[0];
         let height = self.shape()[1];
@@ -259,11 +279,28 @@ impl Board {
                 }
             };
 
-            path.push(d);
-            if !path.is_looping() && self.find_path(path) {
-                return true;
+            let (nx, ny) = path.next(d);
+            let next_tile = self.0[(nx, ny)];
+            if !next_tile.can_connect_from(d.flip()) {
+                // println!("{:?}", path.0);
+                // println!("{},{} cannot go {:?}, there is {:?}", nx, ny, d, next_tile);
+                continue;
             }
-            path.pop();
+
+            if path.len() + 1 == self.completed_length() && path.next(d) == (0, 0) {
+                if path.is_looping_with(d) {
+                    path.push(d);
+                    return true;
+                }
+            }
+
+            if !path.is_looping_with(d) {
+                path.push(d);
+                if self.find_path(path) {
+                    return true;
+                }
+                path.pop();
+            }
         }
         false
     }
@@ -273,15 +310,26 @@ impl Board {
     }
 }
 
-struct Path(Vec<Direction>);
+struct Path(Vec<(usize, usize)>);
 
 impl Path {
     fn len(&self) -> usize {
-        self.0.len()
+        self.0.len() - 1
+    }
+
+    fn next(&self, direction: Direction) -> (usize, usize) {
+        let (mut x, mut y) = *self.0.last().unwrap();
+        match direction {
+            Direction::North => y -= 1,
+            Direction::South => y += 1,
+            Direction::West => x -= 1,
+            Direction::East => x += 1,
+        };
+        (x, y)
     }
 
     fn push(&mut self, direction: Direction) {
-        self.0.push(direction);
+        self.0.push(self.next(direction));
     }
 
     fn pop(&mut self) {
@@ -289,55 +337,35 @@ impl Path {
     }
 
     fn iter_direction(&self) -> impl Iterator<Item = &'_ Direction> {
-        self.0.iter()
+        self.0.iter().tuple_windows().map(|((ax, ay), (bx, by))| {
+            let dx = (*bx as i16) - (*ax as i16);
+            let dy = (*by as i16) - (*ay as i16);
+            match (dx, dy) {
+                (1, 0) => &Direction::East,
+                (-1, 0) => &Direction::West,
+                (0, 1) => &Direction::South,
+                (0, -1) => &Direction::North,
+                (_, _) => panic!("invalid offset"),
+            }
+        })
     }
 
     fn position(&self) -> (usize, usize) {
-        let (mut x, mut y) = (0, 0);
-        for d in self.0.iter() {
-            match d {
-                Direction::North => {
-                    y -= 1;
-                }
-                Direction::South => {
-                    y += 1;
-                }
-                Direction::West => {
-                    x -= 1;
-                }
-                Direction::East => {
-                    x += 1;
-                }
-            }
-        }
-        (x, y)
+        *self.0.last().unwrap()
     }
 
-    fn is_looping(&self) -> bool {
-        let mut positions = Vec::with_capacity(self.len());
-        let (mut x, mut y) = (0, 0);
-        for d in self.0.iter() {
-            if positions.contains(&(x, y)) {
-                return true;
-            }
-            positions.push((x, y));
-            match d {
-                Direction::North => {
-                    y -= 1;
-                }
-                Direction::South => {
-                    y += 1;
-                }
-                Direction::West => {
-                    x -= 1;
-                }
-                Direction::East => {
-                    x += 1;
-                }
-            }
-        }
+    fn is_looping_with(&self, direction: Direction) -> bool {
+        self.is_looping(self.next(direction))
+    }
 
-        false
+    fn is_looping(&self, on: (usize, usize)) -> bool {
+        self.0.contains(&on)
+    }
+
+    fn new() -> Self {
+        let mut v = Vec::with_capacity(1024);
+        v.push((0, 0));
+        Self(v)
     }
 }
 
@@ -541,26 +569,26 @@ LJLJL----J";
     #[test]
     fn test_complete_small() {
         let mut board: Board = EXAMPLE.parse().unwrap();
-        println!("{}\n", board);
+        println!("input:\n{}\n", board);
         board.deduce();
-        println!("{}\n", board);
+        println!("deduced:\n{}\n", board);
         board.complete();
-        println!("{}\n", board);
+        println!("completed:\n{}\n", board);
         let solution: Board = COMPLETED_SMALL.parse().unwrap();
-        println!("{}", solution);
+        println!("solution: \n{}", solution);
         assert_eq!(board, solution);
     }
 
     #[test]
     fn test_complete_large() {
         let mut board: Board = EXAMPLE_LARGE.parse().unwrap();
-        println!("{}\n", board);
+        println!("input:\n{}\n", board);
         board.deduce();
-        println!("{}\n", board);
+        println!("deduced:\n{}\n", board);
         board.complete();
-        println!("{}\n", board);
+        println!("completed:\n{}\n", board);
         let solution: Board = COMPLETED_LARGE.parse().unwrap();
-        println!("{}", solution);
+        println!("solution: \n{}", solution);
         assert_eq!(board, solution);
     }
 
