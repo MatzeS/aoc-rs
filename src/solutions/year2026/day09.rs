@@ -197,10 +197,9 @@ impl Board {
 
         let mut path = Path(Vec::new());
         self.find_path(&mut path);
-        println!("{:#?}", path.0);
         use itertools::Itertools;
         let mut path_copy = Path(Vec::new());
-        for (a, b) in path.iter().tuple_windows() {
+        for (a, b) in path.iter_direction().tuple_windows() {
             let t = match (a, b) {
                 (North, North) => Tile::Vertical,
                 (South, South) => Tile::Vertical,
@@ -277,6 +276,22 @@ impl Board {
 struct Path(Vec<Direction>);
 
 impl Path {
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    fn push(&mut self, direction: Direction) {
+        self.0.push(direction);
+    }
+
+    fn pop(&mut self) {
+        self.0.pop();
+    }
+
+    fn iter_direction(&self) -> impl Iterator<Item = &'_ Direction> {
+        self.0.iter()
+    }
+
     fn position(&self) -> (usize, usize) {
         let (mut x, mut y) = (0, 0);
         for d in self.0.iter() {
@@ -323,19 +338,6 @@ impl Path {
         }
 
         false
-    }
-}
-
-impl Deref for Path {
-    type Target = Vec<Direction>;
-
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-impl DerefMut for Path {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.0
     }
 }
 
@@ -539,6 +541,7 @@ LJLJL----J";
     #[test]
     fn test_complete_small() {
         let mut board: Board = EXAMPLE.parse().unwrap();
+        println!("{}\n", board);
         board.deduce();
         println!("{}\n", board);
         board.complete();
@@ -551,6 +554,7 @@ LJLJL----J";
     #[test]
     fn test_complete_large() {
         let mut board: Board = EXAMPLE_LARGE.parse().unwrap();
+        println!("{}\n", board);
         board.deduce();
         println!("{}\n", board);
         board.complete();
