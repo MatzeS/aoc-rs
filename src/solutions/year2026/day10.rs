@@ -1,10 +1,16 @@
-use std::{fmt::Display, ops::Deref, str::FromStr};
+use std::{
+    fmt::Display,
+    ops::{Deref, DerefMut},
+    str::FromStr,
+};
+
+use itertools::Itertools;
 
 pub fn solution(input: String) -> (String, String) {
     let regions: Regions = input.parse().unwrap();
     let part1 = regions.part1();
 
-    let part2 = 0;
+    let part2 = regions.part2();
     (format!("{}", part1), format!("{}", part2))
 }
 
@@ -122,60 +128,90 @@ impl Regions {
             .map(|r| r.count_instructions_to_shelter())
             .product::<InstructionCount>()
     }
+
+    fn part2(&self) -> InstructionCount {
+        self.iter()
+            .map(|r| r.count_broadcast_instructions_to_shelter())
+            .product::<InstructionCount>()
+    }
 }
 
 impl Region {
     fn count_instructions_to_shelter(&self) -> InstructionCount {
-        // for robots
-        // count path distance to Shelter
-        // robots cannot run over each other.
+        self.paths()
+            .into_iter()
+            .map(|e| {
+                println!("path length: {}", e.len());
+                e.len() as InstructionCount - 1
+            })
+            .sum()
+    }
 
-        // try to match each robot to a shelter
-        // run them there
-
-        // every mattching
+    fn paths(&self) -> Vec<Path> {
+        let mut paths = Vec::new();
 
         let robots = self.robots();
         let shelters = self.shelters();
         let n = robots.len();
 
-        println!("{robots:?}");
-        println!("{shelters:?}");
-
-        if n == 12 {
-            println!("special case");
-            let mut cost = 0;
-            for i in 0..n {
-                let r = robots[i];
-                let s = shelters[i];
-                let distance = self.find_path(r, s);
-                if let Some(d) = distance {
-                    cost += InstructionCount::try_from(d).unwrap() - 1;
-                } else {
-                    panic!("didnt work");
-                }
-            }
-            return cost;
+        for i in 0..n {
+            let r = robots[i];
+            let s = shelters[i];
+            let path = self.find_path(r, s);
+            paths.push(path.unwrap());
         }
 
-        'outer: for permutation in generate_index_permutations(n) {
-            let mut cost = 0;
-            for i in 0..n {
-                let r = robots[i];
-                let s = shelters[permutation[i]];
-                let distance = self.find_path(r, s);
-                if let Some(d) = distance {
-                    // TODO no cast
-                    println!("{d}");
-                    cost += d as InstructionCount - 1;
-                } else {
-                    continue 'outer;
-                }
-            }
-            return cost;
+        paths
+    }
+
+    fn count_broadcast_instructions_to_shelter(&self) -> InstructionCount {
+        // ----D----DDD-RR--RR--
+        // RRRR-----DDDD*-UU--DD
+        // RRRR-LLLLDDDDRRUURRDD
+        // RRRRDLLLLDDDDRRUURRDD
+
+        let mut broadcast: Vec<()> = Vec::new();
+
+        let mut paths = self.paths();
+
+        println!("Paths:");
+        for p in paths.iter() {
+            println!("{p}");
         }
 
-        panic!("no valild path permutation found");
+        while paths.iter().any(|p| !p.is_empty()) {
+            let majority_vote_step = *paths
+                .iter()
+                .flat_map(|p| p.iter_direction().next())
+                .sorted()
+                .dedup_with_count()
+                .max_by_key(|(count, _)| *count)
+                .map(|(_, e)| e)
+                .unwrap();
+
+            println!("next step: {majority_vote_step:?}");
+
+            for p in paths.iter_mut() {
+                if p.iter_direction().next() == Some(&majority_vote_step) {
+                    // path agrees
+                    p.remove(0);
+                } else {
+                    // path disagrees
+                    let robot_position = p.first().unwrap();
+                    let new = majority_vote_step.apply(*robot_position);
+                    if self[new] != Tile::Crystal {
+                        p.insert(0, new);
+                    }
+                }
+            }
+
+            // if not everybody agrees, then take the step which is least harmfull
+        }
+
+        println!("found broadcast solution");
+        println!("{broadcast:?}");
+
+        broadcast.len() as InstructionCount
     }
 
     fn shelters(&self) -> Vec<(usize, usize)> {
@@ -194,17 +230,18 @@ impl Region {
             .collect()
     }
 
-    fn find_path(&self, from: (usize, usize), to: (usize, usize)) -> Option<usize> {
-        let mut path = Vec::with_capacity(1024);
+    fn find_path(&self, from: (usize, usize), to: (usize, usize)) -> Option<Path> {
+        let mut path = Path(Vec::with_capacity(1024));
         path.push(from);
         let result = self.find_path_to(&mut path, to);
         if !result {
             return None;
         }
-        Some(path.len())
+        Some(path)
     }
 
-    fn find_path_to(&self, path: &mut Vec<(usize, usize)>, to: (usize, usize)) -> bool {
+    fn find_path_to(&self, path: &mut Path, to: (usize, usize)) -> bool {
+        // TODO is thsi guaranteed to be the shortetst paht? no
         let (x, y) = *path.last().unwrap();
         if (x, y) == to {
             return true;
@@ -232,6 +269,140 @@ impl Region {
         }
 
         false
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Direction {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
+impl Direction {
+    fn flip(&self) -> Direction {
+        use Direction::*;
+        match self {
+            Up => Down,
+            Down => Up,
+            Left => Right,
+            Right => Left,
+        }
+    }
+
+    fn apply(&self, (mut x, mut y): (usize, usize)) -> (usize, usize) {
+        match self {
+            Direction::Up => y -= 1,
+            Direction::Down => y += 1,
+            Direction::Left => x -= 1,
+            Direction::Right => x += 1,
+        };
+        (x, y)
+    }
+}
+
+impl Display for Direction {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Direction::Up => write!(f, "U"),
+            Direction::Down => write!(f, "D"),
+            Direction::Left => write!(f, "L"),
+            Direction::Right => write!(f, "R"),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+struct Path(Vec<(usize, usize)>);
+
+impl Path {
+    #[inline]
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    #[inline]
+    fn next(&self, direction: Direction) -> (usize, usize) {
+        let (mut x, mut y) = *self.0.last().unwrap();
+        match direction {
+            Direction::Up => y -= 1,
+            Direction::Down => y += 1,
+            Direction::Left => x -= 1,
+            Direction::Right => x += 1,
+        };
+        (x, y)
+    }
+
+    #[inline]
+    fn push_direction(&mut self, direction: Direction) {
+        self.0.push(self.next(direction));
+    }
+
+    #[inline]
+    fn pop(&mut self) {
+        self.0.pop();
+    }
+
+    #[inline]
+    fn iter_direction(&self) -> impl Iterator<Item = &'_ Direction> {
+        self.0.iter().tuple_windows().map(|((ax, ay), (bx, by))| {
+            let dx = (*bx as i16) - (*ax as i16);
+            let dy = (*by as i16) - (*ay as i16);
+            match (dx, dy) {
+                (1, 0) => &Direction::Right,
+                (-1, 0) => &Direction::Left,
+                (0, 1) => &Direction::Down,
+                (0, -1) => &Direction::Up,
+                (_, _) => panic!("invalid offset"),
+            }
+        })
+    }
+
+    #[inline]
+    fn position(&self) -> (usize, usize) {
+        *self.0.last().unwrap()
+    }
+
+    #[inline]
+    fn is_looping_with(&self, direction: Direction) -> bool {
+        self.is_looping(self.next(direction))
+    }
+
+    #[inline]
+    fn is_looping(&self, on: (usize, usize)) -> bool {
+        // self.0.contains(&on)
+        self.0.iter().rev().any(|e| e == &on)
+    }
+
+    fn new() -> Self {
+        let mut v = Vec::with_capacity(1024);
+        v.push((0, 0));
+        Self(v)
+    }
+}
+
+impl Deref for Path {
+    type Target = Vec<(usize, usize)>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl DerefMut for Path {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
+
+impl Display for Path {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        //TODO there must be a better way
+        for d in self.iter_direction() {
+            write!(f, "{}", d)?;
+        }
+        Ok(())
     }
 }
 
@@ -293,6 +464,7 @@ mod tests {
         let input: Regions = EXAMPLE.parse().unwrap();
         assert_eq!(input[0].count_instructions_to_shelter(), 28);
         assert_eq!(input.part1(), 48384);
+        assert_eq!(input[0].count_broadcast_instructions_to_shelter(), 21);
     }
 
     #[test]
