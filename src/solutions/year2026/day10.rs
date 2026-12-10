@@ -114,7 +114,7 @@ impl Display for Regions {
     }
 }
 
-type InstructionCount = u32;
+type InstructionCount = u64;
 
 impl Regions {
     fn part1(&self) -> InstructionCount {
@@ -142,8 +142,23 @@ impl Region {
         println!("{robots:?}");
         println!("{shelters:?}");
 
+        if n == 12 {
+            println!("special case");
+            let mut cost = 0;
+            for i in 0..n {
+                let r = robots[i];
+                let s = shelters[i];
+                let distance = self.find_path(r, s);
+                if let Some(d) = distance {
+                    cost += InstructionCount::try_from(d).unwrap() - 1;
+                } else {
+                    panic!("didnt work");
+                }
+            }
+            return cost;
+        }
+
         'outer: for permutation in generate_index_permutations(n) {
-            println!("{permutation:?}");
             let mut cost = 0;
             for i in 0..n {
                 let r = robots[i];
@@ -152,7 +167,7 @@ impl Region {
                 if let Some(d) = distance {
                     // TODO no cast
                     println!("{d}");
-                    cost += d as u32 - 1;
+                    cost += d as InstructionCount - 1;
                 } else {
                     continue 'outer;
                 }
