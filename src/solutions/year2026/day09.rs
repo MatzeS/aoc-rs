@@ -204,10 +204,6 @@ impl Board {
         }
     }
 
-    fn completed(&self) -> bool {
-        self.iter().all(|t| *t != Tile::Damaged)
-    }
-
     fn complete(&mut self) {
         self.completed_path_length = self.iter().filter(|t| **t != Tile::Obstruction).count();
 
@@ -612,13 +608,5 @@ LJLJL----J";
         let solution: Board = COMPLETED_LARGE.parse().unwrap();
         println!("solution: \n{}", solution);
         assert_eq!(board, solution);
-    }
-
-    #[test]
-    fn test_completed() {
-        let board: Board = EXAMPLE.parse().unwrap();
-        assert!(!board.completed());
-        let board: Board = COMPLETED_SMALL.parse().unwrap();
-        assert!(board.completed());
     }
 }
