@@ -110,6 +110,30 @@ impl Display for Regions {
     }
 }
 
+type InstructionCount = u32;
+
+impl Regions {
+    fn part1(&self) -> InstructionCount {
+        self.iter()
+            .map(|r| r.count_instructions_to_shelter())
+            .sum::<InstructionCount>()
+    }
+}
+
+impl Region {
+    fn count_instructions_to_shelter(&self) -> InstructionCount {
+        // for robots
+        // count path distance to Shelter
+        // robots cannot run over each other.
+
+        // try to match each robot to a shelter
+        // run them there
+        todo!()
+    }
+
+    fn find_path(&self, from: (usize, usize), to: (usize, usize)) -> usize {}
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -144,5 +168,12 @@ mod tests {
     fn test_parse_input() {
         let input: Regions = EXAMPLE.parse().unwrap();
         assert_eq!(input.to_string().trim(), EXAMPLE.trim());
+    }
+
+    #[test]
+    fn test_shelter_instruction_count() {
+        let input: Regions = EXAMPLE.parse().unwrap();
+        assert_eq!(input[0].count_instructions_to_shelter(), 28);
+        assert_eq!(input.part1(), 48384);
     }
 }
