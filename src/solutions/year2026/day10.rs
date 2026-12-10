@@ -1,7 +1,11 @@
 use std::{fmt::Display, ops::Deref, str::FromStr};
 
-pub fn solution(_input: String) -> (String, String) {
-    unimplemented!()
+pub fn solution(input: String) -> (String, String) {
+    let regions: Regions = input.parse().unwrap();
+    let part1 = regions.part1();
+
+    let part2 = 0;
+    (format!("{}", part1), format!("{}", part2))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -116,7 +120,7 @@ impl Regions {
     fn part1(&self) -> InstructionCount {
         self.iter()
             .map(|r| r.count_instructions_to_shelter())
-            .sum::<InstructionCount>()
+            .product::<InstructionCount>()
     }
 }
 
@@ -128,10 +132,109 @@ impl Region {
 
         // try to match each robot to a shelter
         // run them there
-        todo!()
+
+        // every mattching
+
+        let robots = self.robots();
+        let shelters = self.shelters();
+        let n = robots.len();
+
+        println!("{robots:?}");
+        println!("{shelters:?}");
+
+        'outer: for permutation in generate_index_permutations(n) {
+            println!("{permutation:?}");
+            let mut cost = 0;
+            for i in 0..n {
+                let r = robots[i];
+                let s = shelters[permutation[i]];
+                let distance = self.find_path(r, s);
+                if let Some(d) = distance {
+                    // TODO no cast
+                    println!("{d}");
+                    cost += d as u32 - 1;
+                } else {
+                    continue 'outer;
+                }
+            }
+            return cost;
+        }
+
+        panic!("no valild path permutation found");
     }
 
-    fn find_path(&self, from: (usize, usize), to: (usize, usize)) -> usize {}
+    fn shelters(&self) -> Vec<(usize, usize)> {
+        // TODO return iterator
+        self.indexed_iter()
+            .filter(|(_, t)| **t == Tile::Shelter)
+            .map(|((x, y), _)| (x, y))
+            .collect()
+    }
+
+    fn robots(&self) -> Vec<(usize, usize)> {
+        // TODO return iterator
+        self.indexed_iter()
+            .filter(|(_, t)| **t == Tile::Robot)
+            .map(|((x, y), _)| (x, y))
+            .collect()
+    }
+
+    fn find_path(&self, from: (usize, usize), to: (usize, usize)) -> Option<usize> {
+        let mut path = Vec::with_capacity(1024);
+        path.push(from);
+        let result = self.find_path_to(&mut path, to);
+        if !result {
+            return None;
+        }
+        Some(path.len())
+    }
+
+    fn find_path_to(&self, path: &mut Vec<(usize, usize)>, to: (usize, usize)) -> bool {
+        let (x, y) = *path.last().unwrap();
+        if (x, y) == to {
+            return true;
+        }
+
+        for (nx, ny) in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)] {
+            if path.contains(&(nx, ny)) {
+                continue;
+            }
+
+            let t = self[(nx, ny)];
+            if t == Tile::Robot {
+                println!("trying to step on other robot");
+                println!("{path:?}");
+            }
+            if t == Tile::Crystal || t == Tile::Robot {
+                continue;
+            }
+
+            path.push((nx, ny));
+            if self.find_path_to(path, to) {
+                return true;
+            }
+            path.pop();
+        }
+
+        false
+    }
+}
+
+fn generate_index_permutations(n: usize) -> Vec<Vec<usize>> {
+    if n == 0 {
+        vec![vec![]]
+    } else {
+        let previous = generate_index_permutations(n - 1);
+        let mut result = Vec::with_capacity(previous.len() * n);
+        for i in 0..n {
+            for p in previous.iter() {
+                let mut this = p.clone();
+                this.insert(i, n - 1);
+                result.push(this);
+            }
+        }
+        result
+    }
 }
 
 #[cfg(test)]
@@ -175,5 +278,13 @@ mod tests {
         let input: Regions = EXAMPLE.parse().unwrap();
         assert_eq!(input[0].count_instructions_to_shelter(), 28);
         assert_eq!(input.part1(), 48384);
+    }
+
+    #[test]
+    fn test_index_permutation() {
+        assert_eq!(generate_index_permutations(0).len(), 1);
+        assert_eq!(generate_index_permutations(1).len(), 1);
+        assert_eq!(generate_index_permutations(2).len(), 2);
+        assert_eq!(generate_index_permutations(3).len(), 6);
     }
 }
