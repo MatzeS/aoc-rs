@@ -1,5 +1,5 @@
 use chumsky::prelude::*;
-use std::{ops::Deref, str::FromStr};
+use std::{collections::BinaryHeap, ops::Deref, str::FromStr};
 
 pub fn solution(input: String) -> (String, String) {
     let list: InstructionList = input.parse().unwrap();
@@ -45,34 +45,23 @@ impl InstructionList {
     }
 
     fn count_starts(&self, start: Number) -> usize {
-        use itertools::Itertools;
+        return self.count_inverse(self.len(), start);
+    }
 
-        let mut set = Vec::new();
-        set.push(start);
+    fn count_inverse(&self, instruction_index: usize, acc: Number) -> usize {
+        // TODO cache
 
-        for (index, instruction) in self.iter().rev().enumerate() {
-            let mut output = Vec::with_capacity(set.len() * 2);
+        if instruction_index == 0 {
+            1
+        } else {
+            let instruction = self[instruction_index - 1];
+            let (a, b) = instruction.inverse(acc);
 
-            for i in set {
-                let (out_a, out_b) = instruction.inverse(i);
-
-                if let Some(out_a) = out_a {
-                    output.push(out_a);
-                }
-                if let Some(out_b) = out_b {
-                    output.push(out_b);
-                }
-            }
-
-            set = output.into_iter().unique().collect::<Vec<_>>();
-            println!(
-                "elements in set: {} \t instruction, remain {}",
-                set.len(),
-                self.len() - index
-            );
+            a.map(|e| self.count_inverse(instruction_index - 1, e))
+                .unwrap_or(0)
+                + b.map(|e| self.count_inverse(instruction_index - 1, e))
+                    .unwrap_or(0)
         }
-
-        set.len()
     }
 }
 
