@@ -1,9 +1,5 @@
 use chumsky::prelude::*;
-use std::{
-    collections::{BinaryHeap, HashMap},
-    ops::Deref,
-    str::FromStr,
-};
+use std::{collections::BinaryHeap, ops::Deref, str::FromStr};
 
 pub fn solution(input: String) -> (String, String) {
     let list: InstructionList = input.parse().unwrap();
@@ -49,40 +45,44 @@ impl InstructionList {
     }
 
     fn count_starts(&self, start: Number) -> usize {
-        let mut cache = HashMap::new();
-        return self.count_inverse(&mut cache, self.len(), start);
-    }
+        use itertools::Itertools;
 
-    fn count_inverse(
-        &self,
-        cache: &mut HashMap<(usize, Number), usize>,
-        instruction_index: usize,
-        acc: Number,
-    ) -> usize {
-        // TODO cache
+        let mut set = BinaryHeap::new();
+        set.push(start);
 
-        // if let Some(r) = cache.get(&(instruction_index, acc)) {
-        //     return *r;
-        // }
+        for (index, instruction) in self.iter().rev().enumerate() {
+            let mut output = BinaryHeap::with_capacity(set.len());
 
-        if instruction_index == 0 {
-            1
-        } else {
-            let instruction = self[instruction_index - 1];
-            let (a, b) = instruction.inverse(acc);
+            println!("instruction: {:?}", instruction);
+            println!("input set: {:?}", set);
+            for i in set {
+                let (out_a, out_b) = instruction.inverse(i);
 
-            let result = a
-                .map(|e| self.count_inverse(cache, instruction_index - 1, e))
-                .unwrap_or(0)
-                + b.map(|e| self.count_inverse(cache, instruction_index - 1, e))
-                    .unwrap_or(0);
-
-            if instruction_index > 100 {
-                println!("completed {}", instruction_index);
+                if let Some(out_a) = out_a {
+                    output.push(out_a);
+                }
+                if let Some(out_b) = out_b {
+                    output.push(out_b);
+                }
             }
-            // cache.insert((instruction_index, acc), result);
-            result
+
+            // println!("unique check... {}", output.len());
+            set = output.into_iter().dedup().collect::<BinaryHeap<_>>();
+            println!("output set ... {:?}", set.iter().sorted());
+            // set = BinaryHeap::new();
+            // set.push(*output.iter().max().unwrap());
+            // set.push(*output.iter().min().unwrap());
+
+            println!(
+                "elements in set: {} \t instruction, remain {}",
+                set.len(),
+                self.len() - index
+            );
         }
+
+        println!("{set:?}");
+
+        set.len()
     }
 }
 
@@ -102,14 +102,21 @@ impl Instruction {
             let meets_condition_now = condition.evaluate(acc);
             let inverse_meets_condition = condition.evaluate(inverse_candidate);
 
-            if !meets_condition_now && inverse_meets_condition {
-                (Some(acc), Some(inverse_candidate))
-            } else if inverse_meets_condition {
-                (Some(inverse_candidate), None)
-            } else if meets_condition_now {
-                (None, None)
-            } else {
-                (Some(acc), None)
+            // if !meets_condition_now && inverse_meets_condition {
+            //     (Some(acc), Some(inverse_candidate))
+            // } else if inverse_meets_condition {
+            //     (Some(inverse_candidate), None)
+            // } else if meets_condition_now {
+            //     (None, None)
+            // } else {
+            //     (Some(acc), None)
+            // }
+
+            match (meets_condition_now, inverse_meets_condition) {
+                (false, true) => (Some(acc), Some(inverse_candidate)),
+                (true, true) => (Some(inverse_candidate), None),
+                (true, false) => (None, None),
+                (false, false) => (Some(acc), None),
             }
         } else {
             // condition is none, single path
@@ -270,6 +277,7 @@ acc = acc + -359";
             condition: Some(Condition::GreaterThan(5)),
         };
         println!("inverse 4");
+        assert_eq!(instruction.inverse(5), (Some(5), None));
         assert_eq!(instruction.inverse(4), (Some(4), Some(6)));
         println!("inverse 10");
         assert_eq!(instruction.inverse(10), (None, None));
