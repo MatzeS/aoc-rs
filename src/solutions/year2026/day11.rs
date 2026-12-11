@@ -1,5 +1,9 @@
 use chumsky::prelude::*;
-use std::{collections::BinaryHeap, ops::Deref, str::FromStr};
+use std::{
+    collections::{BinaryHeap, HashMap},
+    ops::Deref,
+    str::FromStr,
+};
 
 pub fn solution(input: String) -> (String, String) {
     let list: InstructionList = input.parse().unwrap();
@@ -45,11 +49,21 @@ impl InstructionList {
     }
 
     fn count_starts(&self, start: Number) -> usize {
-        return self.count_inverse(self.len(), start);
+        let mut cache = HashMap::new();
+        return self.count_inverse(&mut cache, self.len(), start);
     }
 
-    fn count_inverse(&self, instruction_index: usize, acc: Number) -> usize {
+    fn count_inverse(
+        &self,
+        cache: &mut HashMap<(usize, Number), usize>,
+        instruction_index: usize,
+        acc: Number,
+    ) -> usize {
         // TODO cache
+
+        // if let Some(r) = cache.get(&(instruction_index, acc)) {
+        //     return *r;
+        // }
 
         if instruction_index == 0 {
             1
@@ -57,10 +71,17 @@ impl InstructionList {
             let instruction = self[instruction_index - 1];
             let (a, b) = instruction.inverse(acc);
 
-            a.map(|e| self.count_inverse(instruction_index - 1, e))
+            let result = a
+                .map(|e| self.count_inverse(cache, instruction_index - 1, e))
                 .unwrap_or(0)
-                + b.map(|e| self.count_inverse(instruction_index - 1, e))
-                    .unwrap_or(0)
+                + b.map(|e| self.count_inverse(cache, instruction_index - 1, e))
+                    .unwrap_or(0);
+
+            if instruction_index > 100 {
+                println!("completed {}", instruction_index);
+            }
+            // cache.insert((instruction_index, acc), result);
+            result
         }
     }
 }
