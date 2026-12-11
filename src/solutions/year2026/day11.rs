@@ -4,7 +4,7 @@ use std::{ops::Deref, str::FromStr};
 pub fn solution(input: String) -> (String, String) {
     let list: InstructionList = input.parse().unwrap();
     let part1 = list.pi();
-    let part2 = 0;
+    let part2 = list.count_starts(2026);
     (format!("{}", part1), format!("{}", part2))
 }
 
@@ -43,6 +43,37 @@ impl InstructionList {
         }
         acc
     }
+
+    fn count_starts(&self, start: Number) -> usize {
+        use itertools::Itertools;
+
+        let mut set = Vec::new();
+        set.push(start);
+
+        for (index, instruction) in self.iter().rev().enumerate() {
+            let mut output = Vec::with_capacity(set.len() * 2);
+
+            for i in set {
+                let (out_a, out_b) = instruction.inverse(i);
+
+                if let Some(out_a) = out_a {
+                    output.push(out_a);
+                }
+                if let Some(out_b) = out_b {
+                    output.push(out_b);
+                }
+            }
+
+            set = output.into_iter().unique().collect::<Vec<_>>();
+            println!(
+                "elements in set: {} \t instruction, remain {}",
+                set.len(),
+                self.len() - index
+            );
+        }
+
+        set.len()
+    }
 }
 
 impl Instruction {
@@ -53,6 +84,28 @@ impl Instruction {
             acc
         }
     }
+
+    fn inverse(&self, acc: Number) -> (Option<Number>, Option<Number>) {
+        if let Some(condition) = self.condition {
+            let inverse_candidate = self.operation.inverse(acc);
+
+            let meets_condition_now = condition.evaluate(acc);
+            let inverse_meets_condition = condition.evaluate(inverse_candidate);
+
+            if !meets_condition_now && inverse_meets_condition {
+                (Some(acc), Some(inverse_candidate))
+            } else if inverse_meets_condition {
+                (Some(inverse_candidate), None)
+            } else if meets_condition_now {
+                (None, None)
+            } else {
+                (Some(acc), None)
+            }
+        } else {
+            // condition is none, single path
+            (Some(self.operation.inverse(acc)), None)
+        }
+    }
 }
 
 // TODO is there something like call operator overwrite in rust?
@@ -60,6 +113,13 @@ impl Operation {
     fn apply(&self, acc: Number) -> Number {
         match self {
             Operation::Add(x) => acc + *x,
+            Operation::SubtractFrom(x) => *x - acc,
+        }
+    }
+
+    fn inverse(&self, acc: Number) -> Number {
+        match self {
+            Operation::Add(x) => acc - *x,
             Operation::SubtractFrom(x) => *x - acc,
         }
     }
@@ -158,5 +218,52 @@ acc = acc + -359";
         assert_eq!(list[1].operation, Operation::SubtractFrom(1538));
         assert_eq!(list[2].condition.unwrap(), Condition::GreaterThan(1055));
         assert_eq!(list.pi(), 3545);
+        assert_eq!(list.count_starts(2026), 40);
+    }
+
+    #[test]
+    fn test_inverse_operation() {
+        let acc = 1337;
+        let o = Operation::Add(10);
+        assert_eq!(acc, o.inverse(o.apply(acc)));
+        let o = Operation::SubtractFrom(10000);
+        assert_eq!(acc, o.inverse(o.apply(acc)));
+    }
+
+    #[test]
+    fn test_inverse() {
+        let instruction = Instruction {
+            operation: Operation::Add(4),
+            condition: Some(Condition::GreaterThan(10)),
+        };
+        assert_eq!(instruction.inverse(8), (Some(8), None));
+        assert_eq!(instruction.inverse(16), (Some(12), None));
+
+        let instruction = Instruction {
+            operation: Operation::Add(4),
+            condition: Some(Condition::LessThan(10)),
+        };
+        assert_eq!(instruction.inverse(8), (Some(4), None));
+        assert_eq!(instruction.inverse(16), (Some(16), None));
+        assert_eq!(instruction.inverse(12), (Some(12), Some(8)));
+
+        let instruction = Instruction {
+            operation: Operation::SubtractFrom(10),
+            condition: None,
+        };
+        assert_eq!(instruction.inverse(4), (Some(6), None));
+        assert_eq!(instruction.inverse(0), (Some(10), None));
+        assert_eq!(instruction.inverse(12), (Some(-2), None));
+
+        let instruction = Instruction {
+            operation: Operation::SubtractFrom(10),
+            condition: Some(Condition::GreaterThan(5)),
+        };
+        println!("inverse 4");
+        assert_eq!(instruction.inverse(4), (Some(4), Some(6)));
+        println!("inverse 10");
+        assert_eq!(instruction.inverse(10), (None, None));
+        println!("inverse 0");
+        assert_eq!(instruction.inverse(0), (Some(0), Some(10)));
     }
 }
