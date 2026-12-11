@@ -59,6 +59,7 @@ impl InstructionList {
 
             println!("instruction: {index} {:?}", instruction);
             println!("input set: {:?}", set.len());
+            dbg!(&set);
             for i in set.iter() {
                 let (out_a, out_b) = instruction.inverse(*i);
 
@@ -119,7 +120,7 @@ impl InstructionList {
 
         for (index, instruction) in self.iter().rev().enumerate() {
             println!("instruction: {index} {:?}", instruction);
-            println!("input ranges: {}", ranges.len());
+            println!("input ranges: {:?}", ranges);
 
             let mut output = Vec::with_capacity(ranges.len());
             for i in ranges.iter() {
@@ -172,16 +173,6 @@ impl Instruction {
             let meets_condition_now = condition.evaluate(acc);
             let inverse_meets_condition = condition.evaluate(inverse_candidate);
 
-            // if !meets_condition_now && inverse_meets_condition {
-            //     (Some(acc), Some(inverse_candidate))
-            // } else if inverse_meets_condition {
-            //     (Some(inverse_candidate), None)
-            // } else if meets_condition_now {
-            //     (None, None)
-            // } else {
-            //     (Some(acc), None)
-            // }
-
             match (meets_condition_now, inverse_meets_condition) {
                 (false, true) => (Some(acc), Some(inverse_candidate)),
                 (true, true) => (None, Some(inverse_candidate)),
@@ -197,86 +188,123 @@ impl Instruction {
         }
     }
 
+    fn brute_force_inverse_range(
+        &self,
+        acc: Range<Number>,
+    ) -> (Option<Range<Number>>, Option<Range<Number>>) {
+        let mut result = Vec::new();
+        for i in acc {
+            let (a, b) = self.inverse(i);
+            if let Some(a) = a {
+                result.push(a);
+            }
+            if let Some(b) = b {
+                result.push(b);
+            }
+        }
+
+        result.sort();
+
+        let result = result.into_iter().map(|e| e..(e + 1)).collect::<Vec<_>>();
+        let mut output: Vec<Range<Number>> = Vec::new();
+        for r in result.into_iter() {
+            if output.last().is_some_and(|o| o.end + 1 == r.start) {
+                output.last_mut().unwrap().end = r.end;
+            } else {
+                output.push(r);
+            }
+        }
+        dbg!(&output);
+        assert!(output.len() <= 2);
+
+        let mut it = output.into_iter();
+        (it.next(), it.next())
+    }
+
     fn inverse_range(&self, acc: Range<Number>) -> (Option<Range<Number>>, Option<Range<Number>>) {
-        // let (inverse_start_a, inverse_start_b) = self.inverse(acc.start);
-        // let (inverse_end_a, inverse_end_b) = self.inverse(acc.end);
-
         if let Some(condition) = self.condition {
-            match condition {
-                Condition::GreaterThan(x) => {
-                    if acc.contains(&x) {
-                        let a = acc.start..(x + 1);
-                        let b = (x + 0)..acc.end;
+            let inverse_candidate = self.operation.inverse_range(acc.clone());
 
-                        let a = self.inverse_range(a);
-                        assert!(a.1.is_none());
-                        let a = a.0;
-
-                        let b = self.inverse_range(b);
-                        assert!(b.0.is_none());
-                        let b = b.1;
-
-                        return (a, b);
-                    }
+            let inverse_candidate = match condition {
+                Condition::GreaterThan(g) => {
+                    std::cmp::max(g + 1, inverse_candidate.start)
+                        ..std::cmp::max(g + 1, inverse_candidate.end)
                 }
-                Condition::LessThan(x) => {
-                    if acc.contains(&x) {
-                        let a = acc.start..x;
-                        let b = x..acc.end;
-
-                        let ar = self.inverse_range(a.clone());
-                        println!("inverse of {a:?} {ar:?}");
-                        let a = ar;
-                        assert!(a.0.is_none());
-                        let a = a.1;
-
-                        let b = self.inverse_range(b);
-                        assert!(b.1.is_none());
-                        let b = b.0;
-
-                        return (b, a);
-                    }
+                Condition::LessThan(l) => {
+                    std::cmp::min(l, inverse_candidate.start)
+                        ..std::cmp::min(l, inverse_candidate.end)
                 }
-            }
-            // if acc.contains(&split) {
-            //     let (a, b) = self.inverse_range(acc.start..split);
-            //     let (c, d) = self.inverse_range(split..acc.end);
+            };
+
+            let acc = match condition {
+                Condition::LessThan(l) => std::cmp::max(l, acc.start)..std::cmp::max(l, acc.end),
+                Condition::GreaterThan(g) => {
+                    std::cmp::min(g + 1, acc.start)..std::cmp::min(g + 1, acc.end)
+                }
+            };
+
+            let meets_condition_now = condition.evaluate_range(acc.clone());
+            let inverse_meets_condition = condition.evaluate_range(inverse_candidate.clone());
+
+            return match (meets_condition_now, inverse_meets_condition) {
+                (false, true) => (Some(acc), Some(inverse_candidate)),
+                (true, true) => (None, Some(inverse_candidate)),
+                (true, false) => {
+                    // println!("case: {acc}, {inverse_candidate}");
+                    (None, None)
+                }
+                (false, false) => (Some(acc), None),
+            };
+
+            // let mut acc = Some(acc);
+            // if acc.clone().is_some_and(|e| e.is_empty()) {
+            //     acc = None;
             // }
-        }
+            // let mut ic = Some(inverse_candidate);
+            // if ic.clone().is_some_and(|e| e.is_empty()) {
+            //     ic = None;
+            // }
+            //
+            // dbg!(&acc);
+            // dbg!(&ic);
+            // return (acc, ic);
 
-        println!("inverse of {acc:?} under {self:?}");
-        let ((sa, sb), (ea, eb)) = (self.inverse(acc.start), self.inverse(acc.end));
-        // println!("{:?}", ((sa, sb), (ea, eb)));
-        let (sa, ea) = (std::cmp::min(sa, ea), std::cmp::max(sa, ea));
-        let (sb, eb) = (std::cmp::min(sb, eb), std::cmp::max(sb, eb));
-        match ((sa, sb), (ea, eb)) {
-            ((Some(sa), Some(sb)), (Some(ea), Some(eb))) => (Some(sa..ea), Some(sb..eb)),
-            ((Some(sa), None), (Some(ea), None)) => (Some(sa..ea), None),
-            ((None, Some(sb)), (None, Some(eb))) => (None, Some(sb..eb)),
-            ((None, None), (Some(ea), None)) => {
-                // nasty deletion case on the edge probably
-                println!("========> {self:?}");
-                (Some((acc.start + 1)..ea), None)
-            }
-            ((None, Some(sb)), (Some(_ea), Some(eb))) => (None, Some(sb..eb)),
-            ((Some(sa), None), (Some(ea), Some(_eb))) => (Some(sa..ea), None),
-            // ((Some(sa), Some(sb)), (Some(ea), Some(eb))) => (Some(sa..ea), Some(sb..eb)),
-            // ((Some(sa), Some(sb)), (Some(ea), Some(eb))) => (Some(sa..ea), Some(sb..eb)),
-            // ((Some(sa), Some(sb)), (Some(ea), Some(eb))) => (Some(sa..ea), Some(sb..eb)),
-            // ((Some(sa), Some(sb)), (Some(ea), Some(eb))) => (Some(sa..ea), Some(sb..eb)),
-            ((None, None), (None, None)) => (None, None),
-            ((sa, sb), (ea, eb)) => {
-                println!("acc {acc:?} projected to: {sa:?} {sb:?} / {ea:?} {eb:?}");
-                todo!()
-            }
-        }
+            //
+            // if condition.splits(acc.clone()) {
+            //     return self.brute_force_inverse_range(acc);
+            // }
+            // if condition.splits(inverse_candidate.clone()) {
+            //     // panic!("splitting");
+            //     return self.brute_force_inverse_range(acc);
+            // }
+            //
+            // let meets_condition_now = condition.evaluate_range(acc.clone());
+            // let inverse_meets_condition = condition.evaluate_range(inverse_candidate.clone());
+            //
+            // match (meets_condition_now, inverse_meets_condition) {
+            //     (false, true) => (Some(acc), Some(inverse_candidate)),
+            //     (true, true) => (None, Some(inverse_candidate)),
+            //     (true, false) => {
+            //         // println!("case: {acc}, {inverse_candidate}");
+            //         (None, None)
+            //     }
+            //     (false, false) => (Some(acc), None),
+            // }
 
-        // if inverse_end - inverse.start == acc.end - acc.start {
-        //     // clean shift
-        //     (Some(inverse_start..inverse_end), None)
-        // } else {
-        //     panic!("unhandled case")
-        // }
+            // there are two blocks now, acc and inverse_candiate.
+            // if the split ocndition falls somewhere inbetween, they may further subdivide,
+            // we now noeed to collect anyhting that falls into the interval through forward
+            // projection
+
+            // println!("instruction is {self:?}");
+            // println!("range is: {acc:?}");
+            // println!("inverse_candidate: {inverse_candidate:?}");
+
+            // panic!();
+            // (None, None)
+        } else {
+            (Some(self.operation.inverse_range(acc)), None)
+        }
     }
 }
 
@@ -315,6 +343,19 @@ impl Condition {
             Condition::GreaterThan(x) => acc > *x,
             Condition::LessThan(x) => acc < *x,
         }
+    }
+
+    fn evaluate_range(&self, acc: Range<Number>) -> bool {
+        assert_eq!(
+            self.evaluate(acc.start),
+            self.evaluate(acc.end),
+            "splitting!"
+        );
+        self.evaluate(acc.start)
+    }
+
+    fn splits(&self, acc: Range<Number>) -> bool {
+        self.evaluate(acc.start) != self.evaluate(acc.end)
     }
 }
 
@@ -402,9 +443,9 @@ acc = acc + -359";
         assert_eq!(list[1].operation, Operation::SubtractFrom(1538));
         assert_eq!(list[2].condition.unwrap(), Condition::GreaterThan(1055));
         assert_eq!(list.pi(), 3545);
-        // assert_eq!(list.count_starts(2026), 40);
+        assert_eq!(list.count_starts(2026), 40);
+        println!("=====================");
         assert_eq!(list.count_starts_ranged(2026), 40);
-        panic!()
     }
 
     #[test]
