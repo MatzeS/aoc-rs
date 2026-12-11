@@ -1,5 +1,9 @@
 use chumsky::prelude::*;
-use std::{collections::BinaryHeap, ops::Deref, str::FromStr};
+use std::{
+    collections::BinaryHeap,
+    ops::{Deref, Range},
+    str::FromStr,
+};
 
 pub fn solution(input: String) -> (String, String) {
     let list: InstructionList = input.parse().unwrap();
@@ -53,10 +57,10 @@ impl InstructionList {
         for (index, instruction) in self.iter().rev().enumerate() {
             let mut output = BinaryHeap::with_capacity(set.len());
 
-            println!("instruction: {:?}", instruction);
-            println!("input set: {:?}", set);
-            for i in set {
-                let (out_a, out_b) = instruction.inverse(i);
+            println!("instruction: {index} {:?}", instruction);
+            println!("input set: {:?}", set.len());
+            for i in set.iter() {
+                let (out_a, out_b) = instruction.inverse(*i);
 
                 if let Some(out_a) = out_a {
                     output.push(out_a);
@@ -67,22 +71,88 @@ impl InstructionList {
             }
 
             // println!("unique check... {}", output.len());
-            set = output.into_iter().dedup().collect::<BinaryHeap<_>>();
-            println!("output set ... {:?}", set.iter().sorted());
+            let mut last = None;
+            set.clear();
+            while let Some(e) = output.pop() {
+                if last != Some(e) {
+                    set.push(e);
+                    last = Some(e);
+                }
+            }
+
+            let mut copy = set.clone();
+            let mut last = None;
+            let mut contiguous = 0;
+            while let Some(e) = copy.pop() {
+                // println!("{e}");
+                if last == Some(e + 1) {
+                    contiguous += 1;
+                } else {
+                    println!("contiguous: {}", contiguous);
+                    contiguous = 0;
+                }
+                last = Some(e);
+            }
+            println!("contiguous {contiguous}");
+
+            // set = output.drain_sorted().dedup().collect::<BinaryHeap<_>>();
+            // println!("output set ... {:?}", set.iter().sorted());
             // set = BinaryHeap::new();
             // set.push(*output.iter().max().unwrap());
             // set.push(*output.iter().min().unwrap());
 
-            println!(
-                "elements in set: {} \t instruction, remain {}",
-                set.len(),
-                self.len() - index
-            );
+            // println!(
+            //     "elements in set: {} \t instruction, remain {}",
+            //     set.len(),
+            //     self.len() - index
+            // );
         }
 
         println!("{set:?}");
 
         set.len()
+    }
+
+    fn count_starts_ranged(&self, start: Number) -> usize {
+        let mut ranges = Vec::new();
+        ranges.push(start..(start + 1));
+
+        for (index, instruction) in self.iter().rev().enumerate() {
+            println!("instruction: {index} {:?}", instruction);
+            println!("input ranges: {}", ranges.len());
+
+            let mut output = Vec::with_capacity(ranges.len());
+            for i in ranges.iter() {
+                let (out_a, out_b) = instruction.inverse_range(i.clone());
+
+                if let Some(out_a) = out_a {
+                    output.push(out_a);
+                }
+                if let Some(out_b) = out_b {
+                    output.push(out_b);
+                }
+            }
+
+            ranges.clear();
+
+            output.sort_by_key(|r| (r.start, r.end));
+            println!("sorting");
+            for o in output.into_iter() {
+                if ranges.last().is_some_and(|r| r.end + 1 == o.start) {
+                    ranges.last_mut().unwrap().end = o.end;
+                } else {
+                    ranges.push(o);
+                }
+            }
+
+            for r in ranges.iter() {
+                println!("{r:?}");
+            }
+
+            // set = output.drain_sorted().dedup().collect::<BinaryHeap<_>>();
+        }
+
+        ranges.into_iter().map(|r| r.end - r.start + 1).sum::<i64>() as usize
     }
 }
 
@@ -114,14 +184,99 @@ impl Instruction {
 
             match (meets_condition_now, inverse_meets_condition) {
                 (false, true) => (Some(acc), Some(inverse_candidate)),
-                (true, true) => (Some(inverse_candidate), None),
-                (true, false) => (None, None),
+                (true, true) => (None, Some(inverse_candidate)),
+                (true, false) => {
+                    // println!("case: {acc}, {inverse_candidate}");
+                    (None, None)
+                }
                 (false, false) => (Some(acc), None),
             }
         } else {
             // condition is none, single path
             (Some(self.operation.inverse(acc)), None)
         }
+    }
+
+    fn inverse_range(&self, acc: Range<Number>) -> (Option<Range<Number>>, Option<Range<Number>>) {
+        // let (inverse_start_a, inverse_start_b) = self.inverse(acc.start);
+        // let (inverse_end_a, inverse_end_b) = self.inverse(acc.end);
+
+        if let Some(condition) = self.condition {
+            match condition {
+                Condition::GreaterThan(x) => {
+                    if acc.contains(&x) {
+                        let a = acc.start..(x + 1);
+                        let b = (x + 0)..acc.end;
+
+                        let a = self.inverse_range(a);
+                        assert!(a.1.is_none());
+                        let a = a.0;
+
+                        let b = self.inverse_range(b);
+                        assert!(b.0.is_none());
+                        let b = b.1;
+
+                        return (a, b);
+                    }
+                }
+                Condition::LessThan(x) => {
+                    if acc.contains(&x) {
+                        let a = acc.start..x;
+                        let b = x..acc.end;
+
+                        let ar = self.inverse_range(a.clone());
+                        println!("inverse of {a:?} {ar:?}");
+                        let a = ar;
+                        assert!(a.0.is_none());
+                        let a = a.1;
+
+                        let b = self.inverse_range(b);
+                        assert!(b.1.is_none());
+                        let b = b.0;
+
+                        return (b, a);
+                    }
+                }
+            }
+            // if acc.contains(&split) {
+            //     let (a, b) = self.inverse_range(acc.start..split);
+            //     let (c, d) = self.inverse_range(split..acc.end);
+            // }
+        }
+
+        println!("inverse of {acc:?} under {self:?}");
+        let ((sa, sb), (ea, eb)) = (self.inverse(acc.start), self.inverse(acc.end));
+        // println!("{:?}", ((sa, sb), (ea, eb)));
+        let (sa, ea) = (std::cmp::min(sa, ea), std::cmp::max(sa, ea));
+        let (sb, eb) = (std::cmp::min(sb, eb), std::cmp::max(sb, eb));
+        match ((sa, sb), (ea, eb)) {
+            ((Some(sa), Some(sb)), (Some(ea), Some(eb))) => (Some(sa..ea), Some(sb..eb)),
+            ((Some(sa), None), (Some(ea), None)) => (Some(sa..ea), None),
+            ((None, Some(sb)), (None, Some(eb))) => (None, Some(sb..eb)),
+            ((None, None), (Some(ea), None)) => {
+                // nasty deletion case on the edge probably
+                println!("========> {self:?}");
+                (Some((acc.start + 1)..ea), None)
+            }
+            ((None, Some(sb)), (Some(_ea), Some(eb))) => (None, Some(sb..eb)),
+            ((Some(sa), None), (Some(ea), Some(_eb))) => (Some(sa..ea), None),
+            // ((Some(sa), Some(sb)), (Some(ea), Some(eb))) => (Some(sa..ea), Some(sb..eb)),
+            // ((Some(sa), Some(sb)), (Some(ea), Some(eb))) => (Some(sa..ea), Some(sb..eb)),
+            // ((Some(sa), Some(sb)), (Some(ea), Some(eb))) => (Some(sa..ea), Some(sb..eb)),
+            // ((Some(sa), Some(sb)), (Some(ea), Some(eb))) => (Some(sa..ea), Some(sb..eb)),
+            ((None, None), (None, None)) => (None, None),
+            ((sa, sb), (ea, eb)) => {
+                println!("acc {acc:?} projected to: {sa:?} {sb:?} / {ea:?} {eb:?}");
+                todo!()
+            }
+        }
+
+        // if inverse_end - inverse.start == acc.end - acc.start {
+        //     // clean shift
+        //     (Some(inverse_start..inverse_end), None)
+        // } else {
+        //     panic!("unhandled case")
+        // }
     }
 }
 
@@ -138,6 +293,18 @@ impl Operation {
         match self {
             Operation::Add(x) => acc - *x,
             Operation::SubtractFrom(x) => *x - acc,
+        }
+    }
+
+    fn inverse_range(&self, acc: Range<Number>) -> Range<Number> {
+        match self {
+            Operation::Add(x) => (acc.start - *x)..(acc.end - *x),
+            Operation::SubtractFrom(x) => {
+                let min = std::cmp::min(*x - acc.start, *x - acc.end);
+                let max = std::cmp::max(*x - acc.start, *x - acc.end);
+
+                min..max
+            }
         }
     }
 }
@@ -235,7 +402,9 @@ acc = acc + -359";
         assert_eq!(list[1].operation, Operation::SubtractFrom(1538));
         assert_eq!(list[2].condition.unwrap(), Condition::GreaterThan(1055));
         assert_eq!(list.pi(), 3545);
-        assert_eq!(list.count_starts(2026), 40);
+        // assert_eq!(list.count_starts(2026), 40);
+        assert_eq!(list.count_starts_ranged(2026), 40);
+        panic!()
     }
 
     #[test]
@@ -254,6 +423,9 @@ acc = acc + -359";
             condition: Some(Condition::GreaterThan(10)),
         };
         assert_eq!(instruction.inverse(8), (Some(8), None));
+        assert_eq!(instruction.inverse(4), (Some(4), None));
+        assert_eq!(instruction.inverse_range(4..8), (Some(4..8), None));
+
         assert_eq!(instruction.inverse(16), (Some(12), None));
 
         let instruction = Instruction {
@@ -284,4 +456,28 @@ acc = acc + -359";
         println!("inverse 0");
         assert_eq!(instruction.inverse(0), (Some(0), Some(10)));
     }
+
+    #[test]
+    fn test_operation_inverse_range() {
+        let o = Operation::Add(10);
+        assert_eq!(o.inverse_range(42..50), 32..40);
+
+        let o = Operation::SubtractFrom(10);
+        assert_eq!(o.inverse_range(8..12), -2..2);
+    }
 }
+
+// In 0..10, Out 10..15, In 15..20
+// Add is shift (3)
+// In 3..13, Out 13...18
+//
+// Subtract form is flip an shift
+// -20 + 5 .. -15 + 5 ...
+//
+// if greater
+// is only applied to some section
+// and then you get two
+//
+// if they overlap you need to merge,
+// if they do not overlap you need to concat
+//
