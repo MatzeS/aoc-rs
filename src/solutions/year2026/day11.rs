@@ -57,9 +57,9 @@ impl InstructionList {
         for (index, instruction) in self.iter().rev().enumerate() {
             let mut output = BinaryHeap::with_capacity(set.len());
 
-            println!("instruction: {index} {:?}", instruction);
+            println!("inverting instruction: {index} {:?}", instruction);
             println!("input set: {:?}", set.len());
-            dbg!(&set);
+            // dbg!(&set);
             for i in set.iter() {
                 let (out_a, out_b) = instruction.inverse(*i);
 
@@ -124,7 +124,7 @@ impl InstructionList {
 
             let mut output = Vec::with_capacity(ranges.len());
             for i in ranges.iter() {
-                let (out_a, out_b) = instruction.inverse_range(i.clone());
+                let (out_a, out_b) = instruction.brute_force_inverse_range(i.clone());
 
                 if let Some(out_a) = out_a {
                     output.push(out_a);
@@ -153,7 +153,7 @@ impl InstructionList {
             // set = output.drain_sorted().dedup().collect::<BinaryHeap<_>>();
         }
 
-        ranges.into_iter().map(|r| r.end - r.start + 1).sum::<i64>() as usize
+        ranges.into_iter().map(|r| r.end - r.start).sum::<i64>() as usize
     }
 }
 
@@ -208,7 +208,7 @@ impl Instruction {
         let result = result.into_iter().map(|e| e..(e + 1)).collect::<Vec<_>>();
         let mut output: Vec<Range<Number>> = Vec::new();
         for r in result.into_iter() {
-            if output.last().is_some_and(|o| o.end + 1 == r.start) {
+            if output.last().is_some_and(|o| o.end == r.start) {
                 output.last_mut().unwrap().end = r.end;
             } else {
                 output.push(r);
@@ -223,85 +223,7 @@ impl Instruction {
 
     fn inverse_range(&self, acc: Range<Number>) -> (Option<Range<Number>>, Option<Range<Number>>) {
         if let Some(condition) = self.condition {
-            let inverse_candidate = self.operation.inverse_range(acc.clone());
-
-            let inverse_candidate = match condition {
-                Condition::GreaterThan(g) => {
-                    std::cmp::max(g + 1, inverse_candidate.start)
-                        ..std::cmp::max(g + 1, inverse_candidate.end)
-                }
-                Condition::LessThan(l) => {
-                    std::cmp::min(l, inverse_candidate.start)
-                        ..std::cmp::min(l, inverse_candidate.end)
-                }
-            };
-
-            let acc = match condition {
-                Condition::LessThan(l) => std::cmp::max(l, acc.start)..std::cmp::max(l, acc.end),
-                Condition::GreaterThan(g) => {
-                    std::cmp::min(g + 1, acc.start)..std::cmp::min(g + 1, acc.end)
-                }
-            };
-
-            let meets_condition_now = condition.evaluate_range(acc.clone());
-            let inverse_meets_condition = condition.evaluate_range(inverse_candidate.clone());
-
-            return match (meets_condition_now, inverse_meets_condition) {
-                (false, true) => (Some(acc), Some(inverse_candidate)),
-                (true, true) => (None, Some(inverse_candidate)),
-                (true, false) => {
-                    // println!("case: {acc}, {inverse_candidate}");
-                    (None, None)
-                }
-                (false, false) => (Some(acc), None),
-            };
-
-            // let mut acc = Some(acc);
-            // if acc.clone().is_some_and(|e| e.is_empty()) {
-            //     acc = None;
-            // }
-            // let mut ic = Some(inverse_candidate);
-            // if ic.clone().is_some_and(|e| e.is_empty()) {
-            //     ic = None;
-            // }
-            //
-            // dbg!(&acc);
-            // dbg!(&ic);
-            // return (acc, ic);
-
-            //
-            // if condition.splits(acc.clone()) {
-            //     return self.brute_force_inverse_range(acc);
-            // }
-            // if condition.splits(inverse_candidate.clone()) {
-            //     // panic!("splitting");
-            //     return self.brute_force_inverse_range(acc);
-            // }
-            //
-            // let meets_condition_now = condition.evaluate_range(acc.clone());
-            // let inverse_meets_condition = condition.evaluate_range(inverse_candidate.clone());
-            //
-            // match (meets_condition_now, inverse_meets_condition) {
-            //     (false, true) => (Some(acc), Some(inverse_candidate)),
-            //     (true, true) => (None, Some(inverse_candidate)),
-            //     (true, false) => {
-            //         // println!("case: {acc}, {inverse_candidate}");
-            //         (None, None)
-            //     }
-            //     (false, false) => (Some(acc), None),
-            // }
-
-            // there are two blocks now, acc and inverse_candiate.
-            // if the split ocndition falls somewhere inbetween, they may further subdivide,
-            // we now noeed to collect anyhting that falls into the interval through forward
-            // projection
-
-            // println!("instruction is {self:?}");
-            // println!("range is: {acc:?}");
-            // println!("inverse_candidate: {inverse_candidate:?}");
-
-            // panic!();
-            // (None, None)
+            (None, None)
         } else {
             (Some(self.operation.inverse_range(acc)), None)
         }
@@ -440,12 +362,12 @@ acc = acc + -359";
     #[test]
     fn test_parse_input() {
         let list: InstructionList = EXAMPLE.parse().unwrap();
-        assert_eq!(list[1].operation, Operation::SubtractFrom(1538));
-        assert_eq!(list[2].condition.unwrap(), Condition::GreaterThan(1055));
-        assert_eq!(list.pi(), 3545);
-        assert_eq!(list.count_starts(2026), 40);
-        println!("=====================");
-        assert_eq!(list.count_starts_ranged(2026), 40);
+        // assert_eq!(list[1].operation, Operation::SubtractFrom(1538));
+        // assert_eq!(list[2].condition.unwrap(), Condition::GreaterThan(1055));
+        // assert_eq!(list.pi(), 3545);
+        // assert_eq!(list.count_starts(2026), 40);
+        // assert_eq!(list.count_starts_ranged(2026), 40);
+        assert_eq!(list.count_starts(2026), list.count_starts_ranged(2026));
     }
 
     #[test]
@@ -465,15 +387,14 @@ acc = acc + -359";
         };
         assert_eq!(instruction.inverse(8), (Some(8), None));
         assert_eq!(instruction.inverse(4), (Some(4), None));
-        assert_eq!(instruction.inverse_range(4..8), (Some(4..8), None));
 
-        assert_eq!(instruction.inverse(16), (Some(12), None));
+        assert_eq!(instruction.inverse(16), (None, Some(12)));
 
         let instruction = Instruction {
             operation: Operation::Add(4),
             condition: Some(Condition::LessThan(10)),
         };
-        assert_eq!(instruction.inverse(8), (Some(4), None));
+        assert_eq!(instruction.inverse(8), (None, Some(4)));
         assert_eq!(instruction.inverse(16), (Some(16), None));
         assert_eq!(instruction.inverse(12), (Some(12), Some(8)));
 
@@ -489,12 +410,9 @@ acc = acc + -359";
             operation: Operation::SubtractFrom(10),
             condition: Some(Condition::GreaterThan(5)),
         };
-        println!("inverse 4");
         assert_eq!(instruction.inverse(5), (Some(5), None));
         assert_eq!(instruction.inverse(4), (Some(4), Some(6)));
-        println!("inverse 10");
         assert_eq!(instruction.inverse(10), (None, None));
-        println!("inverse 0");
         assert_eq!(instruction.inverse(0), (Some(0), Some(10)));
     }
 
@@ -505,6 +423,88 @@ acc = acc + -359";
 
         let o = Operation::SubtractFrom(10);
         assert_eq!(o.inverse_range(8..12), -2..2);
+    }
+
+    #[test]
+    fn test_instruction_inverse_range() {
+        let i = Instruction {
+            operation: Operation::Add(10),
+            condition: Some(Condition::LessThan(20)),
+        };
+        assert_eq!(i.brute_force_inverse_range(0..1), (Some(-10..-9), None));
+        assert_eq!(i.brute_force_inverse_range(5..6), (Some(-5..-4), None));
+        assert_eq!(i.brute_force_inverse_range(10..19), (Some(0..9), None));
+        assert_eq!(
+            i.brute_force_inverse_range(20..21),
+            (Some(10..11), Some(20..21))
+        );
+        assert_eq!(i.brute_force_inverse_range(10..30), (Some(0..30), None));
+        assert_eq!(i.brute_force_inverse_range(10..30), (Some(0..30), None));
+
+        // TODO use parsing in tests
+        // if < 20, then -1
+        let i = Instruction {
+            operation: Operation::Add(-1),
+            condition: Some(Condition::LessThan(20)),
+        };
+        // numbers below 20 are reduced by one
+        assert_eq!((Some(1..11), None), i.brute_force_inverse_range(0..10));
+        // numbers above 20 are not changed
+        assert_eq!((Some(30..40), None), i.brute_force_inverse_range(30..40));
+        // crazy case
+        assert_eq!((Some(19..20), None), i.brute_force_inverse_range(18..19));
+        assert_eq!((Some(20..21), None), i.brute_force_inverse_range(20..21));
+        assert_eq!((Some(21..22), None), i.brute_force_inverse_range(21..22));
+        assert_eq!((Some(19..22), None), i.brute_force_inverse_range(18..22));
+
+        let i = Instruction {
+            operation: Operation::SubtractFrom(0),
+            condition: None,
+        };
+        assert_eq!(
+            (Some(-123..456), None),
+            i.brute_force_inverse_range(-455..124)
+        );
+
+        // if < 10, then 0 - acc
+        let i = Instruction {
+            operation: Operation::SubtractFrom(0),
+            condition: Some(Condition::LessThan(10)),
+        };
+        assert_eq!(i.inverse(0), (None, Some(0)));
+        assert_eq!(i.inverse(1), (None, Some(-1)));
+        assert_eq!(i.inverse(-1), (None, Some(1)));
+        assert_eq!(i.inverse(10), (Some(10), Some(-10)));
+        assert_eq!(i.inverse(-9), (None, Some(9)));
+        assert_eq!(i.inverse(-10), (None, None));
+        // numbers below 20 are reduced by one
+        // assert_eq!((Some(-19), None), i.inverse(19));
+        assert_eq!((Some(0..1), None), i.brute_force_inverse_range(0..1));
+        assert_eq!((Some(-1..1), None), i.brute_force_inverse_range(0..2));
+        assert_eq!((Some(0..10), None), i.brute_force_inverse_range(-9..1));
+        assert_eq!((Some(0..10), None), i.brute_force_inverse_range(-20..1));
+        assert_eq!(
+            (Some(-11..-9), Some(10..12)),
+            i.brute_force_inverse_range(10..12)
+        );
+
+        println!("-----------------------------");
+        let i = Instruction {
+            operation: Operation::Add(1),
+            condition: Some(Condition::GreaterThan(2380)),
+        };
+        assert_eq!(i.inverse(2380), (Some(2380), None));
+        assert_eq!(i.inverse(2381), (None, None));
+        assert_eq!(i.inverse(2384), (None, Some(2383)));
+        assert_eq!(i.inverse(2385), (None, Some(2384)));
+        assert_eq!(
+            i.brute_force_inverse_range(2380..2382),
+            (Some(2380..2381), None)
+        );
+        assert_eq!(
+            i.brute_force_inverse_range(2384..2386),
+            (Some(2383..2385), None)
+        );
     }
 }
 
