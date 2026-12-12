@@ -8,7 +8,7 @@ use std::{
 pub fn solution(input: String) -> (String, String) {
     let list: InstructionList = input.parse().unwrap();
     let part1 = list.pi();
-    let part2 = list.count_starts(2026);
+    let part2 = list.count_starts_ranged(2026);
     (format!("{}", part1), format!("{}", part2))
 }
 
@@ -85,7 +85,7 @@ impl InstructionList {
             let mut last = None;
             let mut contiguous = 0;
             while let Some(e) = copy.pop() {
-                // println!("{e}");
+                println!("{e}");
                 if last == Some(e + 1) {
                     contiguous += 1;
                 } else {
@@ -109,7 +109,7 @@ impl InstructionList {
             // );
         }
 
-        println!("{set:?}");
+        // println!("{set:?}");
 
         set.len()
     }
@@ -120,7 +120,7 @@ impl InstructionList {
 
         for (index, instruction) in self.iter().rev().enumerate() {
             println!("instruction: {index} {:?}", instruction);
-            println!("input ranges: {:?}", ranges);
+            println!("input ranges: {:?}", ranges.len());
 
             let mut output = Vec::with_capacity(ranges.len());
             for i in ranges.iter() {
@@ -139,16 +139,16 @@ impl InstructionList {
             output.sort_by_key(|r| (r.start, r.end));
             println!("sorting");
             for o in output.into_iter() {
-                if ranges.last().is_some_and(|r| r.end + 1 == o.start) {
+                if ranges.last().is_some_and(|r| r.end == o.start) {
                     ranges.last_mut().unwrap().end = o.end;
                 } else {
                     ranges.push(o);
                 }
             }
 
-            for r in ranges.iter() {
-                println!("{r:?}");
-            }
+            // for r in ranges.iter() {
+            // println!("{r:?}");
+            // }
 
             // set = output.drain_sorted().dedup().collect::<BinaryHeap<_>>();
         }
@@ -192,8 +192,11 @@ impl Instruction {
         &self,
         acc: Range<Number>,
     ) -> (Option<Range<Number>>, Option<Range<Number>>) {
+        let alternative = self.inverse_range(acc.clone());
+        return alternative;
+
         let mut result = Vec::new();
-        for i in acc {
+        for i in acc.clone() {
             let (a, b) = self.inverse(i);
             if let Some(a) = a {
                 result.push(a);
@@ -214,19 +217,81 @@ impl Instruction {
                 output.push(r);
             }
         }
-        dbg!(&output);
+        // dbg!(&output);
         assert!(output.len() <= 2);
 
         let mut it = output.into_iter();
-        (it.next(), it.next())
+        let result = (it.next(), it.next());
+
+        let alternative = self.inverse_range(acc.clone());
+        let alternative = unify(alternative);
+        let result = unify(result);
+
+        assert_eq!(result, alternative, "DOEs NOT AGREE on {self:?} {:?}", acc);
+
+        result
     }
 
     fn inverse_range(&self, acc: Range<Number>) -> (Option<Range<Number>>, Option<Range<Number>>) {
         if let Some(condition) = self.condition {
-            (None, None)
+            let original = acc.clone();
+            let inverse_candidate = self.operation.inverse_range(acc);
+
+            // of those we need to cut the original to that potion, which does not fit the conditoin
+            //
+            // and the inverse candidate needs to be cut to that portion, whcih does ift the
+            // conditoin
+
+            let original = range_overlap(original, condition.as_inverse_range());
+            // dbg!(&inverse_candidate);
+            let inverse_candidate = range_overlap(inverse_candidate, condition.as_range());
+            // dbg!(&inverse_candidate);
+
+            let original = if original.is_empty() {
+                None
+            } else {
+                Some(original)
+            };
+            let inverse_candidate = if inverse_candidate.is_empty() {
+                None
+            } else {
+                Some(inverse_candidate)
+            };
+
+            (original, inverse_candidate)
         } else {
             (Some(self.operation.inverse_range(acc)), None)
         }
+    }
+}
+
+fn range_overlap(a: Range<Number>, b: Range<Number>) -> Range<Number> {
+    let start = std::cmp::max(a.start, b.start);
+    let end = std::cmp::min(a.end, b.end);
+    start..end
+}
+
+fn unify(
+    (a, b): (Option<Range<Number>>, Option<Range<Number>>),
+) -> (Option<Range<Number>>, Option<Range<Number>>) {
+    match (a, b) {
+        (None, None) => (None, None),
+        (Some(a), Some(b)) => {
+            let smaller = if a.start < b.start {
+                a.clone()
+            } else {
+                b.clone()
+            };
+            let larger = if a.start < b.start { b } else { a };
+
+            if larger.start <= smaller.end {
+                (Some(smaller.start..larger.end), None)
+            } else {
+                (Some(smaller), Some(larger))
+            }
+        }
+        (None, a) => (a, None),
+        (a, None) => (a, None),
     }
 }
 
@@ -250,10 +315,13 @@ impl Operation {
         match self {
             Operation::Add(x) => (acc.start - *x)..(acc.end - *x),
             Operation::SubtractFrom(x) => {
-                let min = std::cmp::min(*x - acc.start, *x - acc.end);
-                let max = std::cmp::max(*x - acc.start, *x - acc.end);
+                let start = *x - acc.end + 1;
+                let end = *x - acc.start + 1;
 
-                min..max
+                start..end
+                // let min = std::cmp::min(*x - acc.start, *x - acc.end);
+                // let max = std::cmp::max(*x - acc.start, *x - acc.end);
+                // min..max
             }
         }
     }
@@ -278,6 +346,24 @@ impl Condition {
 
     fn splits(&self, acc: Range<Number>) -> bool {
         self.evaluate(acc.start) != self.evaluate(acc.end)
+    }
+
+    fn as_range(&self) -> Range<Number> {
+        match self {
+            // TODO MAX constant is ugly here
+            Condition::GreaterThan(g) => (g + 1)..Number::MAX,
+            Condition::LessThan(l) => Number::MIN..*l,
+        }
+    }
+
+    // TODO as naming
+    fn as_inverse_range(&self) -> Range<Number> {
+        match self {
+            // TODO MAX constant is ugly here
+            // TODO these are wrong because MAX is not contined
+            Condition::GreaterThan(g) => Number::MIN..(g + 1),
+            Condition::LessThan(l) => *l..Number::MAX,
+        }
     }
 }
 
@@ -365,9 +451,8 @@ acc = acc + -359";
         // assert_eq!(list[1].operation, Operation::SubtractFrom(1538));
         // assert_eq!(list[2].condition.unwrap(), Condition::GreaterThan(1055));
         // assert_eq!(list.pi(), 3545);
-        // assert_eq!(list.count_starts(2026), 40);
-        // assert_eq!(list.count_starts_ranged(2026), 40);
-        assert_eq!(list.count_starts(2026), list.count_starts_ranged(2026));
+        assert_eq!(list.count_starts(2026), 40);
+        assert_eq!(list.count_starts_ranged(2026), 40);
     }
 
     #[test]
@@ -422,7 +507,9 @@ acc = acc + -359";
         assert_eq!(o.inverse_range(42..50), 32..40);
 
         let o = Operation::SubtractFrom(10);
-        assert_eq!(o.inverse_range(8..12), -2..2);
+        assert_eq!(o.inverse_range(9..13), -2..2);
+        // assert_eq!(o.inverse_range(10..11), 0..1);
+        // assert_eq!(o.inverse_range(10..11), 0..1);
     }
 
     #[test]
